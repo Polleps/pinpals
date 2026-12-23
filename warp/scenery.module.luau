@@ -8,37 +8,6 @@ local function pine(x,y,h,c)
         2,0,-2,0,-2,-10,-27,-4,-15,-27,-22,-24,-10,-51,-18,-46,-6,-70,-11,-67},c,x,y,h/100)
 end
 
-function S.forest(t)
-    box(-100,0,1010,1080,"#133545")
-    dot(145,285,282,"#194855")
-    dot(145,285,200,"#205963")
-    I.halo(129,254,182,"#72e9c7")
-    dot(129,254,91,"#ffe7aa")
-    dot(152,235,81,"#36736c")
-    for i=1,65 do
-        I.star((i*197)%854,(i*i*73)%413,2+i%4,"#9ce0cc")
-    end
-    for j,c in ipairs({"#19505a","#123b49","#102735",ink}) do
-        for i=-1,13 do
-            pine(i*75+j*11,425+170*j,130+(i*137+j*97)%232+47*j,c)
-        end
-        box(-60,382+170*j,940,140,c)
-    end
-    poly({0,0,74,0,29,116,43,196,93,150,157,126,101,167,34,267,0,265},ink)
-    poly({0,1080,0,180,51,330,68,518,165,453,99,534,61,608,122,930,216,1039,223,1080},ink)
-    for i=1,20 do
-        local x,y = 32+i*9,930+math.sin(i*18)*56
-        box(x-3,y,6,40,"#9c735d")
-        poly({-18,4,-10,-9,4,-15,14,-7,19,4},"#b34c47",x,y)
-        dot(x-4,y-6,3,"#ffe89c")
-    end
-    for i=1,25 do
-        local x,y = 20+i*89%188,352+i*139%605+9*math.sin(t+i)
-        I.halo(x,y,10,"#85ff8c")
-        dot(x,y,2,"#f1ff94")
-    end
-end
-
 local function flask(x,y,r,c,t)
     box(x-r*0.32,y-r*2.2,r*0.64,r*1.6,"#956083",3)
     box(x-r*0.42,y-r*2.3,r*0.84,8,gold,2)
@@ -53,40 +22,6 @@ local function flask(x,y,r,c,t)
     end
     dot(x-r*0.45,y-r*0.49,r*0.14,"#fff4d0")
 end
-
-function S.lab(t)
-    box(1110,0,950,1080,"#25162d")
-    for i=0,15 do line(1560,i*72,1960,i*72,4,"#110f21") end
-    for i=1,3 do
-        local x = 1640+86*i
-        poly({-39,490,-39,165,-28,112,0,60,28,112,39,165,39,490},"#593458",x,0)
-        poly({-30,480,-30,168,0,95,30,168,30,480},"#a44b69",x,0)
-        line(x,125,x,480,5,"#482038")
-        for j=1,4 do
-            line(x-33,116+j*69,x+33,183+j*69,4,"#482038")
-            line(x+33,116+j*69,x-33,183+j*69,4,"#482038")
-        end
-    end
-    for i=1,3 do
-        local x=1682+127*i
-        local pipe = {x,0,x,320,x-90,410,x-90,965}
-        I.path(pipe,33,"#140e1d")
-        I.path(pipe,24,"#773749")
-        I.path(pipe,7,"#da8556")
-        for j=1,5 do box(x-20,58*j,40,15,"#bb7254",4) end
-    end
-    for j=1,3 do
-        local y=264+216*j
-        box(1600,y,380,34,ink)
-        box(1600,y,380,6,"#9e5751")
-        for i=1,3 do
-            local r = 24+(i*13+j*23)%22
-            flask(1640+i*85,y-r,r,({"#ec6158","#9f6ad4","#41b3af"})[(i+j)%3+1],t)
-        end
-    end
-end
-
--- Cut-paper stag skull with a third eye, drawn in mirrored facets.
 function S.skull(x,y,t,awake)
     local eye = awake and "#ff7040" or "#eaba70"
     I.halo(x,y,140,"#802b42")
@@ -107,66 +42,214 @@ function S.skull(x,y,t,awake)
     dot(x+3*math.sin(t),y-24,5,ink)
 end
 
-function S.woods(w)
-    box(10,17,w-20,929,"#113538",78)
-    dot(295,281,246,"#164445")
-    dot(295,281,174,"#1e5150")
-    dot(244,228,116,"#387263")
-    dot(244,228,101,"#56836a")
-    for j,c in ipairs({"#245854","#174444","#103438","#0c272e"}) do
-        for i=1,10 do
-            pine(50*i+8*j,366+94*j,110+(i*93+j*43)%174,c)
+-- Sky, mist, distant needles, ground, reflected light, foliage, moon.
+local palettes = {
+    {"#132e45","#427a75","#163d49","#102e32","#35614e","#7fb74c","#ffdb83"},
+    {"#191941","#4770a9","#212e5b","#10223e","#166180","#4bc9bf","#9afaff"},
+    {"#340e31","#bd5352","#481637","#25132c","#582041","#dd664b","#ff8766"},
+}
+
+local function bough(x,y,d,p)
+    poly({0,0,45,-8,105,-62,65,-12,134,-27,46,16,0,42},"#101720",x,y,d,1)
+    for i=1,10 do
+        local u,v=x+d*((i*41)%114),y-13-i*7%25
+        poly({-18,0,2,-16,28,-6,9,10},"#16323a",u,v,d,1)
+        poly({-16,0,2,-16,18,-9,4,-6},p[6].."87",u,v,d,1)
+        if i%3==0 then
+            local length=40+i*8
+            line(u,v,u,v+length,2,p[5])
+            for j=1,4 do poly({0,0,9,-7,7,5,0,14},p[6].."88",u,v+j*length/5,(-1)^j,1) end
         end
     end
-    box(107,697,426,243,"#0b232a")
-    for _,d in ipairs({1,-1}) do
-        local x = d==1 and 16 or w-16
-        poly({0,87,28,158,58,286,52,376,129,293,82,387,53,467,114,630,0,501},"#091e26",x,0,d,1)
-        poly({17,127,82,195,137,202,79,212,37,190},"#091e26",x,0,d,1)
-        for i=1,13 do
-            poly({0,0,15,-26,45,-36,29,-10},"#226052",x+d*(12+i*37%78),165+i*28,d,1)
-        end
-    end
-    -- Roots wrap the narrow lower deck.
-    for _,d in ipairs({1,-1}) do
-        local x = d==1 and 10 or w-10
-        poly({0,524,96,665,96,935,0,935},ink,x,0,d,1)
-        poly({0,559,71,692,59,751,84,836,44,765,34,711,0,673},"#412934",x,0,d,1)
-        poly({0,626,46,690,59,758,35,702,0,681},"#845047",x,0,d,1)
-        for i=1,8 do
-            local u,y = x+d*(32+24*math.sin(i*1.7)),747+i*21
-            poly({0,0,-12,-30,3,-23,10,-10},"#1c5a51",u,y,d,1)
-            poly({0,0,9,-25,30,-32,23,-12},"#32906b",u,y,d,1)
-            dot(u,y,4,gold)
-        end
-    end
-    for i=1,42 do dot(45+i*97%551,83+i*171%532,1+i%3,"#8ecd7d") end
 end
 
-function S.chamber(w,t)
-    box(10,15,w-20,932,"#301c35",78)
+local function tree(x,d,p)
+    poly({-129,-90,26,-90,-10,106,12,270,0,479,43,576,110,656,117,820,170,912,
+        287,1000,-140,1000},"#0a111f",x,0,d,1)
+    for i=0,3 do
+        poly({-14,-90,9,-90,-30,135,-6,270,-22,474,12,573,93,651,98,780,
+            66,669,-22,586,-45,465,-24,260,-47,148},i==0 and p[5] or "#291e30",x-d*i*37,0,d,1)
+    end
+    for i=1,4 do
+        bough(x,20+i*119,d,p)
+    end
     for i=1,11 do
-        local y=75*i
-        line(20,y,w-18,y,2,"#44243d")
-        for j=1,3 do box(112*j-50*(i%2),y,2,75,"#44243d") end
+        local u,y=x+d*(17+i*11+38*math.sin(i*4)),712+i*22
+        local r=11+i%4*4
+        line(u,y,u-d*4,y+r*1.6,6,"#95675c")
+        poly({-1,0,-0.5,-0.6,0.3,-0.8,0.8,-0.4,1,0,0,0.22},p[6],u,y,r)
+        line(u-r,y,u+r,y,3,p[7])
+        dot(u-3,y-6,2,gold)
+    end
+end
+
+local function water(t,p,area)
+    poly({-280,364,82,306,330,373,568,304,832,356,832,1000,-280,1000},p[4])
+    poly({185,358,446,358,532,479,384,600,526,809,475,1000,104,1000,228,813,136,640,301,473},p[5].."59")
+    for i=1,105 do
+        local x,y=(i*173)%632,377+(i*83)%610
+        local w=10+i%6*7
+        if area==2 then
+            x=x+6*math.sin(t*2+i)
+            line(x,y,x+w,y,2,i%5==0 and "#59d5e18f" or "#4189bc50")
+            if i%9==0 then I.ring(x,y,5+(i+t*7)%17,1,"#69cff579",12) end
+        else
+            poly({0,0,3,-8,8,0,19,-13,15,-1,26,-4,19,3},p[5],x,y)
+        end
+    end
+end
+
+function S.forest(t,area)
+    local p=palettes[area]
+    box(-320,-90,1040,1100,p[1])
+    for i=1,12 do dot(256,210,520-33*i,p[2].."33") end
+    I.halo(200,134,173,p[7])
+    dot(200,134,78,p[7])
+    if area==3 then dot(211,128,71,p[1]) end
+    for j=1,3 do
+        for i=-4,14 do
+            pine(i*67+j*14,266+j*54,78+(i*139+j*73)%148+j*13,p[3])
+        end
+        box(-260,244+j*54,940,180,p[3])
+        if j<3 then box(-260,60,940,401,p[2].."49") end
+    end
+    water(t,p,area)
+    for i=1,7 do
+        poly({0,0,25+i*6,0,495,1110,345,1110},p[7].."0c",-94+i*52,-80)
+    end
+    if area==3 then
+        for i=1,7 do
+            local x,y=76*i,180+(i*87)%142
+            poly({-27,122,-28,20,0,-52,25,11,30,122},p[4],x,y)
+            poly({0,-52,25,11,30,122,10,78},p[5],x,y)
+            I.star(x,y+21,13,p[6])
+        end
+    end
+    tree(-4,1,p)
+    for i=1,8 do
+        bough(i*88-93,-28+i%3*13,1,p)
+    end
+    tree(649,-1,p)
+    -- Old trail shrine hollowed into the trunk.
+    poly({-215,872,-204,277,-124,123,-46,271,-34,882},"#0a111f")
+    I.path({-196,796,-186,289,-124,166,-62,289,-50,797},5,p[5])
+    for j=1,3 do
+        local y=201+j*159
+        I.halo(-125,y,80,p[6])
+        I.ring(-125,y,48,3,p[5],8)
+        I.ring(-125,y,40,2,j==area and p[7] or p[5],8,3)
+        if j==1 then I.flame(-125,y+25,28,t)
+        elseif j==2 then
+            dot(-125,y,21,p[7])
+            dot(-117,y-6,19,p[4])
+        else
+            for d=-1,1,2 do
+                poly({0,22,22,-18,8,-11,0,-29},p[6],-125,y,d,1)
+            end
+        end
+        if j==area then I.star(-62,y,11,gold) end
+    end
+    for i=1,19 do
+        local x=-230+i*12
+        poly({0,0,-48,-107,-11,-64,0,-150,15,-74,36,-98,21,-24},i%2==0 and p[5] or p[3],x,960+54*math.sin(i))
+    end
+    for i=1,51 do
+        local x,y=(i*173)%784-100+9*math.sin(t+i),64+(i*139)%772+14*math.cos(t+i)
+        if i%3==0 then I.halo(x,y,13,p[7]) end
+        dot(x,y,1.8,p[7])
+    end
+end
+
+local function tank(x,y,t)
+    box(x-66,y,132,340,ink,39)
+    box(x-58,y,116,340,"#256269",47)
+    box(x-49,y+19,98,287,"#409a96",45)
+    I.halo(x,y+133,86,"#61ffde")
+    local h=y+150+9*math.sin(t)
+    for i=-2,2 do
+        I.path({x+i*10,h,x+i*16,h+33,x+i*13+13*math.cos(t+i),h+71,x+i*17,h+103},7,"#232138")
+    end
+    dot(x,h,33,"#232138")
+    dot(x,h,16,"#ffc778")
+    dot(x+6*math.sin(t),h,9,ink)
+    for j=1,12 do I.ring(x+38*math.sin(j*8),y+276-(j*41+t*25)%222,3+j%3,1,"#c0ffe4a3",8) end
+    box(x-46,y+42,13,215,"#bcfff744",6)
+    for _,v in ipairs({y,y+297}) do
+        box(x-74,v,148,42,"#733849",8)
+        box(x-72,v+4,144,8,"#cd7958",4)
+        for i=-2,2 do dot(x+i*29,v+25,4,gold) end
+    end
+end
+
+local function window(x)
+    for i,c in ipairs({ink,"#643d53","#241932","#9e405c","#532850"}) do
+        local w=98-9*i
+        poly({-1,2,-1,0,-0.72,-0.82,0,-1.62,0.72,-0.82,1,0,1,2},c,x,146,w,93)
+    end
+    line(x,36,x,332,6,ink)
+    for i=1,4 do
+        line(x-53,76+i*49,x+53,134+i*49,4,"#301c34")
+        line(x+53,76+i*49,x-53,134+i*49,4,"#301c34")
+    end
+    I.ring(x,127,34,5,"#db7c67",8)
+    I.star(x,127,25,gold)
+end
+
+local function floorTiles()
+    box(-84,343,880,690,"#281b34")
+    for i=-7,7 do line(224+i*52,344,224+i*148,1010,3,"#130f23") end
+    for j=0,10 do
+        local y=344+16*j+5*j*j
+        line(-75,y,750,y,4,"#130f23")
+        line(-75,y+3,750,y+3,1,"#754258")
+    end
+    I.halo(216,505,266,"#cb2041")
+    for _,r in ipairs({178,194,225}) do I.ring(216,505,r,3,"#a34a58",45) end
+    I.ring(216,505,178,4,"#b14357",5,2)
+    for i=1,30 do
+        local a=i*math.pi/15
+        I.star(216+209*math.cos(a),505+209*math.sin(a),i%3==0 and 12 or 5,"#cf755c")
+    end
+end
+
+function S.lab(t)
+    box(-85,-90,910,1100,"#301c35")
+    for i=1,3 do window(224+(i-2)*164) end
+    floorTiles()
+    for i=0,10 do
+        box(i*45-22,-66,44,84,"#47223b",6)
+        box(i*45-22,9,44,10,"#79405a",3)
     end
     for i=1,3 do
-        local x = 104+120*(i-1)
-        poly({-51,337,-51,146,0,48,51,146,51,337},"#532945",x,0)
-        poly({-41,329,-41,145,0,73,41,145,41,329},"#83405c",x,0)
-        line(x,108,x,329,5,"#41233d")
-        line(x-47,225,x+47,225,6,"#41233d")
+        local x=449+i*69
+        local pipe={x,-90,x,122,x-42,165,x-42,813,x+52,903,x+52,999}
+        I.path(pipe,43,ink)
+        I.path(pipe,32,"#773749")
+        I.path(pipe,9,"#d78359")
+        for j=1,5 do box(x-66,52+j*123,48,21,"#bb7254",4) end
     end
-    I.halo(224,373,202,"#aa233e")
-    I.ring(224,373,159,3,"#ad5056")
-    I.ring(224,373,149,2,"#ad5056")
-    I.ring(224,373,136,4,"#aa3b51",5,2)
-    for i=1,5 do
-        local a = i*math.pi*0.4
-        local x,y = 224+116*math.sin(a),352-116*math.cos(a)
-        dot(x,y,16,"#60253c")
-        box(x-5,y-12,10,20,"#ffbe77")
-        I.flame(x,y-12,13,t)
+    tank(564,153,t)
+    for j=1,3 do
+        local y=505+148*j
+        box(443,y,337,29,ink)
+        box(443,y,337,7,"#bd7157")
+        for i=1,4 do
+            local r=19+(i*13+j*23)%17
+            flask(414+i*67,y-r,r,({"#ec6158","#9f6ad4","#41b3af"})[(i+j)%3+1],t)
+        end
+    end
+    for _,x in ipairs({-12,450}) do
+        box(x-16,-88,32,1100,"#160f20")
+        for i=1,12 do
+            box(x-21,80*i,42,76,"#48243a",6)
+            box(x-21,80*i,42,6,"#834056",4)
+        end
+        for j=1,3 do
+            local y=249*j
+            box(x-19,y,38,12,gold)
+            box(x-7,y-42,14,42,"#faaf80")
+            I.flame(x,y-42,21,t)
+        end
     end
 end
 return S

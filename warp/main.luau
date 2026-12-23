@@ -1,3 +1,4 @@
+local quest = require("quest")
 local C = require("shared/constants")
 local rules = require("shared/state")
 local physics = require("physics")
@@ -10,6 +11,8 @@ local actions = {"flip_left","flip_right","operator_gate","operator_paddle"}
 
 local function init()
     state.match = rules.new(defs)
+    state.quest = quest.new()
+    state.ball,state.flash = nil,nil
     state.previous = {{},{}}
     state.trail = {}
     state.flames = {}
@@ -24,13 +27,18 @@ local function bot(seat)
     local centre = defs[s.active].size.w/2
     if (seat==1) == (s.active=="a") then
         local flip = b and b.vy>0 and b.y>878-math.abs(b.x-centre)*0.46-b.vy*0.022
-        return {flip and b.x<centre, flip and b.x>=centre}
+        local travel = seat==1 and state.quest.area<quest.destination(state.quest)
+        return {flip and b.x<centre, flip and b.x>=centre,travel}
     end
     if s.phase=="purgatory" then return {false,false,false,s.timer<1.1} end
     if not b then return {} end
+    if state.quest.grab then return {false,false,false,true} end
     local outside = math.abs(b.x-centre)>184 and b.y>510 and b.y<680
     local swap = outside and (board.guard=="left") ~= (b.x<centre)
     local gate = s.active=="a" or (b.y>540 and b.y<630 and b.x>255 and b.vy>0)
+    if quest.enemy(state.quest,s.active,s.time) then
+        gate = b.y>685 and b.vy>0 and s.time>=state.quest.ready
+    end
     return {swap,false,gate,b.y>735 and math.abs(b.x-centre)<38 and b.vy>0}
 end
 
@@ -58,26 +66,11 @@ local function inputStep(inputs)
         for j, action in ipairs(actions) do
             local down = held[j] == true
             if down ~= (state.previous[i][j]==true) then
+                if down and quest.input(state,i,j) then sound.play("veil",{pitch=1.35}) end
                 rules.apply_intent(s,{player=i,action=action,pressed=down})
                 if down and j<=2 and s.phase=="play" and (i==1)==(s.active=="a") then sound.play("strike") end
                 state.previous[i][j] = down
             end
-        end
-    end
-end
-
--- Light the circle: steal a flame from a Forest bumper and carry it to
--- the Lab's three drop targets. A missed rescue extinguishes the ball.
-local function ritual(ev)
-    if ev.kind=="bumper" then state.fire=true end
-    if ev.kind=="target" and ev.board=="b" and ev.index<=3 and state.fire then
-        state.flames[ev.index]=true
-        if state.flames[1] and state.flames[2] and state.flames[3] then
-            state.rituals = state.rituals+1
-            state.fire, state.flames = false, {}
-            local m = state.match.boards.b.mission
-            m.charge, m.notice, m.notice_time = 8, "CIRCLE LIT", 3
-            sound.play("veil")
         end
     end
 end
@@ -94,10 +87,18 @@ local function step()
     if s.phase=="drain" then state.fire=false end
     if s.rescue then sound.play("veil",{pitch=1.5}) end
     local b = state.ball
-    if not b then return end
-    local events = physics.step(b,defs[b.id],s.boards[b.id])
+    if not b or quest.captive(state) then return end
+    if state.quest.pending then quest.travel(state,state.quest.pending) end
+    state.quest.launch=nil
+    local events = physics.step(b,defs[b.id],s.boards[b.id],state.quest.area,state.quest.ward>s.time)
+    quest.route(state,events)
     rules.consume(s,events)
-    for _, ev in ipairs(events) do ritual(ev) end
+    for _, ev in ipairs(events) do
+        if quest.event(state,ev) then sound.play("veil") end
+    end
+    local result = quest.fight(state)
+    if result=="hit" then sound.play("veil",{pitch=state.quest.stage==6 and 0.6 or 1.7})
+    elseif result=="block" then sound.play("strike",{pitch=0.45}) end
     if s.last_award then
         state.flash = {id=b.id,x=b.x,y=b.y,time=s.time,value=s.last_award.value}
         if s.phase=="transit" then sound.play("veil")
@@ -110,10 +111,17 @@ local function step()
 end
 
 local function tick(_,inputs)
+    if state.quest.stage==6 then
+        local seats=players.by_couch()
+        local held=controls(seats[1],1,inputs,seats[1])
+        if not held[1] and not held[2] then state.quest.restart=true end
+        if state.quest.restart and held[1] and held[2] then init() end
+        return
+    end
     inputStep(inputs)
     -- Each Warp tick advances two 240 Hz physics steps.
     step()
-    step()
+    if state.quest.stage~=6 then step() end
     local b = state.ball
     if b then
         table.insert(state.trail,{b.x,b.y})
@@ -127,7 +135,7 @@ return {
         {"move","Left/right flip or swap guard, up/down devices"},
         {"X","Left flipper / guard / steer"},
         {"Y","Right flipper / guard / steer"},
-        {"A","Forest gate / Lab magnet"},
-        {"B","Centre post / rescue"},
+        {"A","Ward / device / deeper woods"},
+        {"B","Post / rescue / return trail"},
     },
 }

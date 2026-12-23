@@ -1,0 +1,32 @@
+{
+  "size": [1920,1080],
+  "steps": [
+    {"ticks":80},
+    {"cmd":"lua state.quest.stage,state.quest.hp,state.quest.unlocked=2,2,2"},
+    {"ticks":1,"mv":[0,1]},
+    {"expect":"/state/quest/area","equals":2},
+    {"ticks":2,"hold":["UP"]},
+    {"expect":"/state/quest/ward","min":2},
+    {"capture":"moonfen.png"},
+    {"cmd":"lua state.quest.stage,state.quest.hp,state.quest.unlocked=3,3,3"},
+    {"ticks":1,"mv":[0,1]},
+    {"expect":"/state/quest/area","equals":3},
+    {"ticks":168},
+    {"capture":"hollow.png"},
+    {"cmd":"lua state.quest.stage,state.ball.x,state.ball.y,state.ball.vx,state.ball.vy=4,350,423,0,-900"},
+    {"ticks":102},
+    {"expect":"/state/ball/id","equals":"b"},
+    {"capture":"breach.png"},
+    {"cmd":"lua state.quest.stage,state.quest.open=5,true"},
+    {"ticks":1,"mv":[0,1]},
+    {"capture":"king.png"},
+    {"cmd":"lua state.quest.hp=1;state.ball.x=224+72*math.sin(1.6*state.match.time);state.ball.y=622;state.ball.vy=-600;state.ball.vx=0;state.ball.struck=true"},
+    {"ticks":1},
+    {"expect":"/state/quest/stage","equals":6},
+    {"capture":"victory.png"},
+    {"ticks":2},
+    {"ticks":1,"hold":["LB","RB"]},
+    {"expect":"/state/quest/stage","equals":1},
+    {"expect":"/errors","equals":[]}
+  ]
+}

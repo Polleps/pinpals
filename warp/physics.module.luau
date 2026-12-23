@@ -1,3 +1,4 @@
+local clearings=require("clearings")
 -- One moving disc. The ground layer uses capsule contacts, the elevated
 -- layer constrains the ball to arc length along the authored centreline.
 local C = require("shared/constants")
@@ -73,6 +74,7 @@ local function contact(b, x,y, u,v, width, bounce, kind, index, spin, lift)
         if kind == "guard" then kick = max(kick, approach+880) end
     end
     b.vx, b.vy = b.vx+nx*kick, b.vy+ny*kick
+    if spin and spin~=0 and b.vy < -150 then b.struck=true end
 end
 
 local function bar(b, spec, x, y, kind, i, lift)
@@ -106,11 +108,11 @@ function M.animate(board, def)
     end
 end
 
-local function furniture(b, def, board)
+local function furniture(b, def, board, area)
     for _, e in ipairs(def.edges) do
         contact(b,e[1],e[2],e[3],e[4],0,0.58,e[5],e[6])
     end
-    for i, p in ipairs(def.bumpers) do
+    for i, p in ipairs(def.id=="a" and clearings.layouts[area or 1] or def.bumpers) do
         contact(b,p.x,p.y,p.x,p.y,p.r,p.restitution,"bumper",i)
     end
     for i, t in ipairs(def.targets) do
@@ -174,11 +176,12 @@ local function magnet(b, d, dev)
     return true
 end
 
-function M.step(b, def, board)
+function M.step(b, def, board, area, warded)
     b.events = {}
     local r = def.ramps[1]
     if b.distance then ride(b,r) return b.events end
-    if board.devices.magnet and magnet(b,def.devices[2],board.devices.magnet) then return b.events end
+    -- The same button casts the ward. Let its rising shot pass through.
+    if board.devices.magnet and not (warded and b.struck and b.vy<0) and magnet(b,def.devices[2],board.devices.magnet) then return b.events end
     local speed = sqrt(b.vx^2+b.vy^2)
     local scale = min(1-C.BALL_DAMPING*dt,C.BALL_MAX_SPEED/max(1,speed))
     b.vx, b.vy = b.vx*scale, b.vy*scale+C.GRAVITY_PX*dt
@@ -193,7 +196,7 @@ function M.step(b, def, board)
     if b.lastSling and (b.y < 580 or b.y > 835) then
         b.lastSling, b.slingHits = nil, nil
     end
-    furniture(b,def,board)
+    furniture(b,def,board,area)
     sensors(b,def.rollovers,"rollover")
     if def.switches then sensors(b,def.switches,"switch") end
     local m = def.tube.mouth
