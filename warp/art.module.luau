@@ -341,7 +341,7 @@ local function shrine(state)
         end
         text(status,mid,818,22,mint)
         text("Guard   "..(b.guard_cooldown>0 and math.ceil(b.guard_cooldown).."s" or b.guard),mid,861,22,cream)
-        local hint = b.devices.post.commanded and "Post raised" or "Post down"
+        local hint = (b.devices.post.commanded or b.landing) and "Post raised" or "Post down"
         if a and q.unlocked>1 then hint=Seats.label(1).."   "..Seats.key(1,"A","W").." / "..Seats.key(1,"B","S").."   Travel   "..q.area.."/"..q.unlocked end
         text(hint,mid,897,22,cream)
     end

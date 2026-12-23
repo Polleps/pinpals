@@ -210,6 +210,71 @@ local function check_quest()
 end
 check_quest()
 
+-- Passes land safely: until a bat hits it, no arrival is lost in the middle.
+local function check_landings(id)
+  local cx, lost, sides, saved = id=="a" and 320 or 224, 0, 0, 0
+  for n=1,300 do
+    local match = start(n)
+    match.phase, match.active = "transit", id
+    match.transit = {from=id=="a" and "b" or "a", to=id, t=0.6, duration=0.8,
+      speed=768+math.random()*1408, aim=(math.random()-0.5)*0.69}
+    local seat = keys[id=="a" and 1 or 2]
+    -- Bats at rest, held up, and one of each.
+    seat.held.west, seat.held.north = n%3==1, n%3==1 or n%3==2
+    local x
+    for _=1,120*12 do
+      game.tick(1/120,keys)
+      local b = env.state.ball
+      if b then x = b.x end
+      if match.phase~="play" and match.phase~="transit" then break end
+      if b and b.played then break end
+    end
+    seat.held.west, seat.held.north = false, false
+    if match.phase=="purgatory" then
+      if math.abs(x-cx)<110 then lost = lost+1 else sides = sides+1 end
+    else saved = saved+1 end
+  end
+  print("arrivals on "..id..": middle "..lost.." side "..sides.." still in play "..saved)
+  return lost
+end
+local lostA, lostB = check_landings("a"), check_landings("b")
+assert(lostA==0 and lostB==0, "a pass fell straight through the middle")
+
+-- The back of a slingshot is a wall. Only the face toward the table kicks.
+do
+  local physics = require("physics")
+  for id,x in pairs({a=180,b=84}) do
+    local match = start(1)
+    local def = require("shared/board_"..id)
+    for side=-1,1,2 do
+      launch(id, side<0 and x-14 or x+45, 765, side<0 and 300 or -300, 0)
+      local fired
+      for _=1,40 do
+        for _,ev in ipairs(physics.step(env.state.ball,def,match.boards[id])) do
+          fired = fired or ev.kind=="sling"
+        end
+      end
+      assert((fired or false)==(side>0), "slingshot "..id.." side "..side)
+    end
+  end
+end
+
+-- Bats answer their own player wherever the ball is, and so do devices.
+for _,phase in ipairs({"serve","play","transit","drain","purgatory"}) do
+  for _,active in ipairs({"a","b"}) do
+    local match = start(1)
+    match.phase, match.active, match.timer = phase, active, 1
+    if phase=="transit" then match.transit={from="a",to=active,t=0,duration=0.8,speed=900,aim=0} end
+    for i=1,2 do keys[i].held.west, keys[i].held.south = true, true end
+    game.tick(1/120,keys)
+    assert(match.boards.a.flippers.left and match.boards.b.flippers.left, phase..active)
+    assert(match.boards.a.devices.gate.commanded and match.boards.b.devices.magnet.commanded)
+    for i=1,2 do keys[i].held.west, keys[i].held.south = false, false end
+    game.tick(1/120,keys)
+    assert(not match.boards.a.flippers.left and not match.boards.b.flippers.left)
+  end
+end
+
 seats[1].bot, seats[2].bot = true,true
 local passes = 0
 for seed=1,6 do

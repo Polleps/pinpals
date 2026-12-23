@@ -25,7 +25,13 @@ function M.prepare(def)
     ramp.prepare(def)
     def.edges = {}
     for _, wall in ipairs(def.walls) do paths(def, wall) end
-    for i, sling in ipairs(def.slingshots) do paths(def, sling.p, true, "sling", i) end
+    -- Only the long face toward the table kicks. The side toward the
+    -- inlane and the short bottom are plain wall.
+    for i, sling in ipairs(def.slingshots) do
+        local p = sling.p
+        paths(def, {p[1],p[2],p[3],p[4]}, false, "sling", i)
+        paths(def, {p[3],p[4],p[5],p[6],p[1],p[2]})
+    end
     for _, skirt in ipairs(def.ramps[1].geom.skirt) do paths(def, skirt) end
     return def
 end
@@ -40,7 +46,7 @@ function M.spawn(def, cmd, angle, speed)
     local origin = cmd.kind == "serve" and def.serve or def.entry
     local theta = math.atan2(origin.dir.y, origin.dir.x) + angle
     return {id=def.id, x=origin.x, y=origin.y, vx=speed*math.cos(theta), vy=speed*math.sin(theta),
-        inside={}, slow=0, z=0}
+        inside={}, slow=0, z=0, arrived=cmd.kind=="arrive"}
 end
 
 -- The minimum kick can sustain a symmetric orbit across the two faces.
@@ -67,14 +73,14 @@ local function contact(b, x,y, u,v, width, bounce, kind, index, spin, lift)
     local approach = surface-b.vx*nx-b.vy*ny
     if approach <= 0 then return end
     local kick = approach*(1+bounce)
-    if kind and approach > 35 and (kind ~= "sling" or poweredSling(b,index)) then
+    if kind and approach > 35 and (kind ~= "sling" or t>0 and t<1 and poweredSling(b,index)) then
         event(b, kind, index)
         if kind == "bumper" then kick = max(kick, approach+610) end
         if kind == "sling" then kick = max(kick, approach+460) end
         if kind == "guard" then kick = max(kick, approach+880) end
     end
     b.vx, b.vy = b.vx+nx*kick, b.vy+ny*kick
-    if spin and spin~=0 and b.vy < -150 then b.struck=true end
+    if spin and spin~=0 and b.vy < -150 then b.struck,b.played=true,true end
 end
 
 local function bar(b, spec, x, y, kind, i, lift)
@@ -96,7 +102,7 @@ function M.animate(board, def)
     end
     for _, d in ipairs(def.devices) do
         local dev = board.devices[d.id]
-        local live = rules.device_live(dev) and circuit.powered(board,d)
+        local live = rules.device_live(dev) and circuit.powered(board,d) or (d.id=="post" and board.landing)
         local old = dev.p or 0
         dev.p = approach(old, live and 1 or 0, dt/d.travel)
         if d.kind == "paddle" then
@@ -148,6 +154,16 @@ local function sensors(b, specs, kind)
     end
 end
 
+-- A passed ball can't be lost down the middle before a bat has hit it. The
+-- post stands up for it; whatever still slips past is lifted back over it.
+local function landing(b, def, board)
+    local post, mid = board.devices.post, def.devices[1].up.x
+    if not board.landing or b.y < post.y+8 or math.abs(b.x-mid) > 110 then return end
+    b.vx, b.vy = b.x<mid and -90 or 90, -720
+    b.x, b.y = mid, def.devices[1].up.y-18
+    event(b,"landing")
+end
+
 local function route(b,r,at)
     local ev = event(b,"ramp")
     ev.id, ev.label, ev.at, ev.complete = r.id, b.id=="a" and "BRIAR" or "ELIXIR", at, at=="exit"
@@ -197,6 +213,7 @@ function M.step(b, def, board, area, warded)
         b.lastSling, b.slingHits = nil, nil
     end
     furniture(b,def,board,area)
+    landing(b,def,board)
     sensors(b,def.rollovers,"rollover")
     if def.switches then sensors(b,def.switches,"switch") end
     local m = def.tube.mouth

@@ -71,9 +71,17 @@ local function inputStep(inputs)
             if down ~= (state.previous[i][j]==true) then
                 if down and quest.input(state,i,j) then sound.play("veil",{pitch=1.35}) end
                 rules.apply_intent(s,{player=i,action=action,pressed=down})
-                if down and j<=2 and s.phase=="play" and (i==1)==(s.active=="a") then sound.play("strike") end
+                if down and j<=2 then sound.play("strike") end
                 state.previous[i][j] = down
             end
+        end
+        -- A button always does the same, wherever the ball is: your bats on
+        -- your own table, your devices on your partner's.
+        local own, other = s.boards[i==1 and "a" or "b"], s.boards[i==1 and "b" or "a"]
+        own.flippers.left, own.flippers.right = held[1]==true, held[2]==true
+        for j=3,4 do
+            local id = other.device_for[actions[j]]
+            if id then other.devices[id].commanded = held[j]==true end
         end
     end
 end
@@ -86,7 +94,12 @@ local function step()
         state.ball = physics.spawn(defs[cmd.board],cmd,angle,speed)
         sound.play("strike",{pitch=0.7})
     end
-    for id, def in pairs(defs) do physics.animate(s.boards[id],def) end
+    local ball = state.ball
+    for id, def in pairs(defs) do
+        s.boards[id].landing = s.active==id and (s.phase=="transit"
+            or s.phase=="play" and ball~=nil and ball.arrived and not ball.played)
+        physics.animate(s.boards[id],def)
+    end
     if s.phase=="drain" then state.fire=false end
     if s.rescue then sound.play("veil",{pitch=1.5}) end
     local b = state.ball
@@ -97,6 +110,7 @@ local function step()
     quest.route(state,events)
     rules.consume(s,events)
     for _, ev in ipairs(events) do
+        if ev.kind=="landing" then sound.play("strike",{pitch=0.6}) end
         if quest.event(state,ev) then sound.play("veil") end
     end
     local result = quest.fight(state)

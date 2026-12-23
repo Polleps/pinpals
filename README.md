@@ -25,6 +25,9 @@ For a bot partner use `make run ARGS="--players 1"`.
 
 Press Start or Escape for Warp's menu. The operator can rescue a drain by
 raising the post during the countdown. Release it first if already held.
+Every button works wherever the ball is: your flippers are always on your own
+table, your gate, magnet and post always on your partner's. After a pass the
+centre post stands up by itself until the receiver's flipper hits the ball.
 A rescue spends the stored bank bonuses. The green outlane guard needs
 30 seconds to recharge after a save.
 
