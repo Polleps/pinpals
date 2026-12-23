@@ -16,6 +16,17 @@ local function start(seed)
   game.init()
   return env.state.match
 end
+-- A party host draws the game once while it loads, before the first tick.
+do
+  local none = function() end
+  _G.players = env.players
+  _G.utf8 = _G.utf8 or require("utf8")
+  _G.hud = {size=function() return 1920,1080 end, key=env.hud.key,
+    box=none, circle=none, text=none, polygon=none}
+  start(1)
+  game.draw()
+end
+
 local keys = {{move_x=0,move_y=0,held={}}, {move_x=0,move_y=0,held={}}}
 local function run(n)
   for _=1,n do game.tick(1/120,keys) end
