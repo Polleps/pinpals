@@ -17,7 +17,6 @@ local function ghost(x,y,t)
 end
 
 local function widow(x,y,t)
-    line(x,y-38,x,20,1,"#eab3bd88")
     for d=-1,1,2 do
         for j=-2,1 do
             local tip=y+j*23+6*math.sin(t*9+j)
@@ -71,26 +70,38 @@ local function king(x,y,t)
     I.star(x,y-21,11+3*math.sin(5*t),bone)
 end
 
-local draw={ghost=ghost,widow=widow,tendril=tendril,claw=claw,king=king}
+-- What to draw for a foe, and how big its picture is.
+local draw={ghost={ghost,36},widow={widow,37},spider={widow,37},tendril={tendril,36},claw={claw,36},king={king,49}}
 local function monsters(q,id,t)
-    local kind,x,y,r=Q.enemy(q,id,t)
-    if kind then
-        local open=Q.vulnerable(q,id)
-        local color=not open and "#a495ac" or q.ward>t and "#76ffcf" or red
-        I.halo(x,y,r*2,color)
-        dot(x,y,r+5,"#160d20b0")
-        draw[kind](x,y,t)
-        if not open then dot(x,y,r+5,"#1a162caa") end
-        I.ring(x,y,r+4,3,color,20)
-        for i=1,q.hp do dot(x+(i-(q.hp+1)/2)*13,y+r+14,5,color) end
-    end
-    local h=q.hit
-    if h and h.id==id and t-h.time<0.7 then
-        local age=t-h.time
-        for i=1,12 do
-            I.star(h.x+math.cos(i*0.524)*age*116,h.y+math.sin(i*0.524)*age*116,9-age*12,h.blocked and red or bone)
+    for _,f in ipairs(Q.foes(q,id,t)) do
+        local foe,x,y,r = f.foe,f.x,f.y,f.r
+        local since = t-foe.hit
+        -- A wounded foe jolts and glows for a moment.
+        local jolt = since<0.25 and 1+0.35*(1-since/0.25) or 1
+        I.halo(x,y,r*2,red)
+        dot(x,y,r+3,"#160d20b0")
+        if foe.kind=="widow" then line(x,y-r,x,20,1,"#eab3bd88") end
+        local d = draw[foe.kind]
+        I.scaled(x,y,r/d[2]*jolt,d[1],t+foe.n)
+        if since<0.12 then dot(x,y,r,"#ffffffb0") end
+        I.ring(x,y,r+1,2,red,16)
+        -- One heart for every hit it still takes.
+        for i=1,foe.max do
+            local px = x+(i-(foe.max+1)/2)*13
+            dot(px,y+r+10,6,dark)
+            dot(px,y+r+10,4,i<=foe.hp and "#ff8976" or "#4d3a44")
         end
-        I.text(h.blocked and "BLOCK" or "+500",h.x,h.y-55-age*70,24,bone)
+    end
+    for _,h in ipairs(q.bursts or {}) do
+        local age=t-h.time
+        if h.id==id and age>=0 and age<0.7 then
+            local n = h.dead and 14 or 7
+            for i=1,n do
+                local a = i*6.2832/n
+                I.star(h.x+math.cos(a)*age*(h.dead and 150 or 80),h.y+math.sin(a)*age*(h.dead and 150 or 80),(h.dead and 13 or 8)*(1-age/0.7),h.dead and bone or red)
+            end
+            I.text("+"..h.value,h.x,h.y-45-age*70,h.dead and 26 or 19,bone)
+        end
     end
 end
 return {draw=monsters}

@@ -4,12 +4,19 @@ local k, ox, oy, baseX, baseY
 function M.origin(x,y)
     ox,oy = baseX+x*k,baseY+y*k
 end
-function M.fit()
+function M.fit(dx,dy)
     local w,h = hud.size()
     k = math.min(h/1080,w/1536)
-    baseX,baseY = (w-1920*k)/2,(h-1080*k)/2
+    baseX,baseY = (w-1920*k)/2+(dx or 0)*k,(h-1080*k)/2+(dy or 0)*k
     M.origin(0,0)
     hud.box(0,0,w,h,"#090916")
+end
+-- Draw something at a size of its own: `fn` works around (0,0).
+function M.scaled(x,y,size,fn,...)
+    local a,b,c = k,ox,oy
+    ox,oy,k = ox+x*k,oy+y*k,k*size
+    fn(0,0,...)
+    k,ox,oy = a,b,c
 end
 function M.box(x,y,w,h,c,r)
     hud.box(ox+x*k,oy+y*k,w*k,h*k,c,(r or 0)*k)
@@ -20,6 +27,11 @@ end
 function M.text(s,x,y,size,c,w)
     w = w or 300
     hud.text(s,ox+(x-w/2)*k,oy+y*k,{width=w*k,size=size*k,color=c,align="center"})
+end
+-- Player `id`'s own button, centred on the point. It lights up while held.
+function M.button(id,name,x,y,size,held,dim)
+    local r = (held and 1.25 or 1)*size
+    hud.button(id,name,ox+(x-r/2)*k,oy+(y-r/2)*k,r*k,dim or held and 1 or 0.62)
 end
 function M.poly(points,c,x,y,sx,sy)
     local p = {}

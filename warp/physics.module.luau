@@ -1,4 +1,3 @@
-local clearings=require("clearings")
 -- One moving disc. The ground layer uses capsule contacts, the elevated
 -- layer constrains the ball to arc length along the authored centreline.
 local C = require("shared/constants")
@@ -8,6 +7,10 @@ local circuit = require("shared/circuit")
 local rules = require("shared/state")
 -- Rounded tips occupy extra room. Keep a full drain between the resting bats.
 local M = { batLength = 57 }
+-- The centre post is one strong save: up for a moment, one hard bounce, and
+-- then a long wait.
+M.POST_UP, M.POST_WAIT, M.POST_KICK = 1.4, 30, 980
+M.FOE_KICK = 480
 local dt, radius = C.FIXED_DT, C.BALL_RADIUS
 local sqrt, min, max = math.sqrt, math.min, math.max
 
@@ -25,7 +28,13 @@ function M.prepare(def)
     ramp.prepare(def)
     def.edges = {}
     for _, wall in ipairs(def.walls) do paths(def, wall) end
-    for i, sling in ipairs(def.slingshots) do paths(def, sling.p, true, "sling", i) end
+    -- Only the long face toward the table kicks. The side toward the
+    -- inlane and the short bottom are plain wall.
+    for i, sling in ipairs(def.slingshots) do
+        local p = sling.p
+        paths(def, {p[1],p[2],p[3],p[4]}, false, "sling", i)
+        paths(def, {p[3],p[4],p[5],p[6],p[1],p[2]})
+    end
     for _, skirt in ipairs(def.ramps[1].geom.skirt) do paths(def, skirt) end
     return def
 end
@@ -40,7 +49,7 @@ function M.spawn(def, cmd, angle, speed)
     local origin = cmd.kind == "serve" and def.serve or def.entry
     local theta = math.atan2(origin.dir.y, origin.dir.x) + angle
     return {id=def.id, x=origin.x, y=origin.y, vx=speed*math.cos(theta), vy=speed*math.sin(theta),
-        inside={}, slow=0, z=0}
+        inside={}, slow=0, z=0, arrived=cmd.kind=="arrive"}
 end
 
 -- The minimum kick can sustain a symmetric orbit across the two faces.
@@ -67,14 +76,15 @@ local function contact(b, x,y, u,v, width, bounce, kind, index, spin, lift)
     local approach = surface-b.vx*nx-b.vy*ny
     if approach <= 0 then return end
     local kick = approach*(1+bounce)
-    if kind and approach > 35 and (kind ~= "sling" or poweredSling(b,index)) then
+    if kind and approach > 35 and (kind ~= "sling" or t>0 and t<1 and poweredSling(b,index)) then
         event(b, kind, index)
         if kind == "bumper" then kick = max(kick, approach+610) end
         if kind == "sling" then kick = max(kick, approach+460) end
         if kind == "guard" then kick = max(kick, approach+880) end
+        if kind == "post" then kick = max(kick, approach+M.POST_KICK) end
     end
     b.vx, b.vy = b.vx+nx*kick, b.vy+ny*kick
-    if spin and spin~=0 and b.vy < -150 then b.struck=true end
+    if spin and spin~=0 and b.vy < -150 then b.played=true end
 end
 
 local function bar(b, spec, x, y, kind, i, lift)
@@ -96,9 +106,12 @@ function M.animate(board, def)
     end
     for _, d in ipairs(def.devices) do
         local dev = board.devices[d.id]
-        local live = rules.device_live(dev) and circuit.powered(board,d)
+        local live = rules.device_live(dev) and circuit.powered(board,d) or (d.id=="post" and board.landing)
         local old = dev.p or 0
-        dev.p = approach(old, live and 1 or 0, dt/d.travel)
+        -- A gate without charge still rattles, so its button always answers.
+        -- So does a post that is still winding up.
+        local goal = live and 1 or (d.kind=="gate" and dev.commanded or dev.pressed) and 0.2 or 0
+        dev.p = approach(old, goal, dt/d.travel)
         if d.kind == "paddle" then
             dev.y = d.down.y+(d.up.y-d.down.y)*dev.p
             dev.lift = (d.up.y-d.down.y)*(dev.p-old)/dt
@@ -108,11 +121,11 @@ function M.animate(board, def)
     end
 end
 
-local function furniture(b, def, board, area)
+local function furniture(b, def, board)
     for _, e in ipairs(def.edges) do
         contact(b,e[1],e[2],e[3],e[4],0,0.58,e[5],e[6])
     end
-    for i, p in ipairs(def.id=="a" and clearings.layouts[area or 1] or def.bumpers) do
+    for i, p in ipairs(def.bumpers) do
         contact(b,p.x,p.y,p.x,p.y,p.r,p.restitution,"bumper",i)
     end
     for i, t in ipairs(def.targets) do
@@ -130,12 +143,42 @@ local function furniture(b, def, board, area)
         end
     end
     local post = board.devices.post
-    bar(b,def.devices[1],def.devices[1].up.x,post.y,nil,nil,post.lift)
+    local spring = post.commanded and b.y<post.y-4
+    bar(b,def.devices[1],def.devices[1].up.x,post.y,spring and "post" or nil,nil,post.lift)
     local gate = board.devices.gate
     if gate then
         local g = def.devices[2]
         contact(b,g.pivot.x,g.pivot.y,g.pivot.x+g.length*math.cos(gate.angle),
             g.pivot.y+g.length*math.sin(gate.angle),C.GATE_THICK/2,0.52)
+    end
+end
+
+-- The light under an open door lifts the ball in. True once it is through.
+function M.door(b, door)
+    local dx = door.x-b.x
+    if b.y > 290 or math.abs(dx) > door.w*1.3 then return false end
+    if b.vy < 0 or b.y < 80 then
+        b.vx, b.vy = b.vx+dx*dt*30, b.vy-1000*dt
+    end
+    return b.y < 14+radius+4 and math.abs(dx) < door.w/2
+end
+
+-- A foe is solid from every side and always throws the ball off.
+local function foes(b, list)
+    for i, f in ipairs(list) do
+        local nx, ny = b.x-f.x, b.y-f.y
+        local dist = sqrt(nx*nx+ny*ny)
+        if dist < f.r+radius then
+            if dist < 0.001 then nx, ny, dist = 0, -1, 1 end
+            nx, ny = nx/dist, ny/dist
+            b.x, b.y = f.x+nx*(f.r+radius), f.y+ny*(f.r+radius)
+            local along = b.vx*nx+b.vy*ny
+            local away = max(M.FOE_KICK,-along*0.8)
+            if along < away then
+                b.vx, b.vy = b.vx+nx*(away-along), b.vy+ny*(away-along)
+            end
+            event(b,"foe",i)
+        end
     end
 end
 
@@ -146,6 +189,16 @@ local function sensors(b, specs, kind)
         if inside and not b.inside[key] then event(b,kind,i) end
         b.inside[key] = inside
     end
+end
+
+-- A passed ball can't be lost down the middle before a bat has hit it. The
+-- post stands up for it; whatever still slips past is lifted back over it.
+local function landing(b, def, board)
+    local post, mid = board.devices.post, def.devices[1].up.x
+    if not board.landing or b.y < post.y+8 or math.abs(b.x-mid) > 110 then return end
+    b.vx, b.vy = b.x<mid and -90 or 90, -720
+    b.x, b.y = mid, def.devices[1].up.y-18
+    event(b,"landing")
 end
 
 local function route(b,r,at)
@@ -166,22 +219,10 @@ local function ride(b, r)
     end
 end
 
-local function magnet(b, d, dev)
-    if not rules.device_live(dev) then b.caught = false return false end
-    local dx, dy = d.x-b.x, d.y-b.y
-    if dx*dx+dy*dy > d.r*d.r then return false end
-    if not b.caught then event(b,"magnet") end
-    b.caught = true
-    b.x,b.y,b.vx,b.vy = b.x+dx*0.12,b.y+dy*0.12,0,0
-    return true
-end
-
-function M.step(b, def, board, area, warded)
+function M.step(b, def, board, doorOpen, enemies)
     b.events = {}
     local r = def.ramps[1]
     if b.distance then ride(b,r) return b.events end
-    -- The same button casts the ward. Let its rising shot pass through.
-    if board.devices.magnet and not (warded and b.struck and b.vy<0) and magnet(b,def.devices[2],board.devices.magnet) then return b.events end
     local speed = sqrt(b.vx^2+b.vy^2)
     local scale = min(1-C.BALL_DAMPING*dt,C.BALL_MAX_SPEED/max(1,speed))
     b.vx, b.vy = b.vx*scale, b.vy*scale+C.GRAVITY_PX*dt
@@ -196,7 +237,13 @@ function M.step(b, def, board, area, warded)
     if b.lastSling and (b.y < 580 or b.y > 835) then
         b.lastSling, b.slingHits = nil, nil
     end
-    furniture(b,def,board,area)
+    if doorOpen and b.played and M.door(b,def.door) then
+        event(b,"door")
+        return b.events
+    end
+    if enemies then foes(b,enemies) end
+    furniture(b,def,board)
+    landing(b,def,board)
     sensors(b,def.rollovers,"rollover")
     if def.switches then sensors(b,def.switches,"switch") end
     local m = def.tube.mouth
