@@ -161,6 +161,65 @@ function Q.fight(state)
     return "hit"
 end
 
+-- The next step: what to call it, and the spots on the table it is about.
+-- A spot may carry the button that does it: {seat, index, name, x, y}.
+function Q.goal(state,defs)
+    local q,s = state.quest,state.match
+    local id = s.active
+    local a,def = id=="a",defs[id]
+    local spots = {}
+    local function add(x,y,r,button,up)
+        spots[#spots+1] = {id=id,x=x,y=y,r=r,button=button,up=up}
+    end
+    if q.stage==6 then return "Both flips to replay",spots end
+    if q.travel or s.transit or s.phase=="drain" then return "",spots end
+    if q.grab then
+        local b = state.ball
+        add(b.x,b.y,30,{1,4,"B",b.x+58,b.y})
+        return "Break free",spots
+    end
+    if s.phase=="purgatory" then
+        local p = def.devices[1].up
+        add(p.x,p.y,38,{a and 2 or 1,4,"B",p.x,p.y+28})
+        return "Raise the post",spots
+    end
+    local function pass(goal)
+        local p = def.tube.mouth
+        add(p.x,p.y,34)
+        if Q.shortcut(q,id) then
+            if a then for _,p in ipairs(def.bumpers) do add(p.x,p.y,36) end
+            else for i=1,3 do add(def.targets[i].x,def.targets[i].y-6,17) end end
+        end
+        return goal,spots
+    end
+    if q.stage==1 then
+        if a then
+            if state.fire then return pass("Pass the burning ball") end
+            for _,p in ipairs(def.bumpers) do add(p.x,p.y,34) end
+            return "Hit a campfire",spots
+        elseif not state.fire then return pass("Pass to the Forest") end
+        for i=1,3 do
+            if not state.flames[i] then add(def.targets[i].x,def.targets[i].y-6,17) end
+        end
+        return "Strike the wicks",spots
+    end
+    local kind,x,y,r = Q.enemy(q,id,s.time)
+    if kind and Q.vulnerable(q,id) then
+        if q.ward>s.time then
+            add(x,y,r+12)
+            return kind=="claw" and "Shoot the claw" or "Flip into the monster",spots
+        end
+        -- Without a ward every shot bounces off, so the partner goes first.
+        add(x,y,r+12,s.time>=q.ready and {a and 2 or 1,3,"A",x+r+38,y} or nil)
+        return "Break its shield",spots
+    end
+    if a and Q.doorOpen(q) then
+        add(def.door.x,0,def.door.w/2,nil,true)
+        return "Shoot through the gate",spots
+    end
+    return pass(a and "Pass to the Lab" or "Pass to the Forest")
+end
+
 function Q.captive(state)
     local q=state.quest
     if not q.grab then return false end

@@ -14,7 +14,8 @@ prebuilt binary with `make run WARP=/path/to/warp`.
 For a bot partner use `make run ARGS="--players 1"`.
 
 Every button has one job and always does it, wherever the ball is. The game
-draws each button next to the thing it moves.
+draws each button next to the thing it moves. The next step stands out on
+the table: rings close in on it and an arrow points at it.
 
 | Pad | What it does | P1 keys | P2 keys |
 |---|---|---|---|

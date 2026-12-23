@@ -67,8 +67,34 @@ local function ramp(r,c,forest)
     end
 end
 
-local function portal(p,t,c)
-    I.halo(p.x,p.y,58,c)
+-- The next step stands out on the table itself: rings close in on it, an
+-- arrow points at it and, if a button does it, that button beats beside it.
+local function beacon(p,t,state)
+    local beat = 0.5+0.5*math.sin(t*7)
+    local x,y,r = p.x,p.y,p.r
+    if p.up then
+        box(x-r-22,-34,r*2+44,68,beat>0.5 and "#fff2a866" or "#fff2a833",14)
+    else
+        I.halo(x,y,r*1.9,"#fff2a8")
+        I.ring(x,y,r+3+3*beat,5,"#fffbe0",20)
+        local close = 1-(t*1.3)%1
+        I.ring(x,y,r+6+math.min(34,r*0.7)*close,3,"#ffe27a",20)
+    end
+    local d = p.up and -1 or 1
+    local tip = p.up and 62+10*beat or y-r-10-10*beat
+    poly({0,4,25,-24,11,-24,11,-46,-11,-46,-11,-24,-25,-24},ink,x,tip,1,d)
+    poly({0,-3,16,-20,6,-20,6,-41,-6,-41,-6,-20,-16,-20},"#fffbe0",x,tip,1,d)
+    local b = p.button
+    local id = b and Seats.human(b[1])
+    if id then
+        dot(b[4],b[5],37+5*beat,Seats.color(b[1],gold))
+        dot(b[4],b[5],32+5*beat,ink)
+        I.button(id,b[3],b[4],b[5],42+8*beat,true)
+    end
+end
+
+local function portal(p,t,c,on)
+    if on then I.halo(p.x,p.y,58,c) else c="#63727f" end
     dot(p.x,p.y,25,gold)
     dot(p.x,p.y,22,ink)
     dot(p.x,p.y,17,"#334258")
@@ -268,7 +294,7 @@ local function needle(p,aim,c)
     dot(x,y,5,c)
 end
 
-local function world(def,state,area,shift)
+local function world(def,state,area,shift,spots)
     local s,id = state.match,def.id
     local b,t = s.boards[id],s.time
     local active,forest = s.active==id,id=="a"
@@ -280,9 +306,15 @@ local function world(def,state,area,shift)
     ramp(def.ramps[1],c,forest)
     mechanisms(def,b,t,c,q,area,state)
     inserts(def,b,state)
-    portal(def.tube.mouth,t,c)
+    local mouth = def.tube.mouth
+    local on = false
+    for _,p in ipairs(spots) do on = on or p.id==id and p.x==mouth.x and p.y==mouth.y end
+    portal(mouth,t,c,on)
     needle(def.tube.mouth,state.aim[forest and 1 or 2],Seats.color(forest and 1 or 2,c))
     if not (forest and q.travel) then monsters.draw(q,id,t) end
+    for _,p in ipairs(spots) do
+        if p.id==id and not p.up then beacon(p,t,state) end
+    end
     if q.grab and not forest then
         local ballState=state.ball
         I.ring(ballState.x,ballState.y,24,7,rose,12)
@@ -313,6 +345,9 @@ local function world(def,state,area,shift)
         end
     end
     if def.door then door(def.door,Q.doorOpen(q) and area==q.area or q.travel and area==q.travel.from,t) end
+    for _,p in ipairs(spots) do
+        if p.id==id and p.up then beacon(p,t,state) end
+    end
 end
 
 local function divider(y)
@@ -320,7 +355,7 @@ local function divider(y)
     I.star(mid,y,10,gold)
 end
 
-local function shrine(state)
+local function shrine(state,goal)
     local s = state.match
     local b = s.boards[s.active]
     box(mid-163,0,326,1080,ink)
@@ -342,8 +377,6 @@ local function shrine(state)
     divider(555)
     local q=state.quest
     local a=s.active=="a"
-    local hunting=Q.enemy(q,s.active,s.time) and Q.vulnerable(q,s.active)
-    local goal
     text(q.stage==6 and "VICTORY" or "RITUAL   "..q.stage.." / 5",mid,568,19,gold)
     text(Q.chapters[q.stage],mid,595,28,cream)
     if q.stage==1 then
@@ -353,18 +386,11 @@ local function shrine(state)
             if state.flames[i] then I.flame(x,670,17,s.time)
             else I.star(x,658,10,"#93534e") end
         end
-        goal = state.fire and (a and "Pass the burning ball" or "Strike the three wicks")
-            or (a and "Hit a campfire" or "Pass to the Forest")
     elseif q.stage==6 then
         text("The king has fallen",mid,642,22,mint)
-        goal=Seats.label(1).."   Both flips to replay"
+        goal=Seats.label(1).."   "..goal
     else
         for i=1,Q.health(q) do dot(mid+30*(i-(Q.health(q)+1)/2),655,8,i<=q.hp and rose or "#573344") end
-        if hunting then
-            goal=q.stage==5 and a and "Shoot the claw" or "Flip into the monster"
-        elseif q.stage==4 or q.open then goal="Pass to the Lab"
-        elseif not a then goal="Pass to the Forest"
-        else goal="Shoot through the gate" end
     end
     text(goal,mid,687,23,cream)
     divider(747)
@@ -412,6 +438,7 @@ local function draw(state,forests,lab)
     local q = state.quest
     local tr = q.travel
     local defs = {a=forests[q.area],b=lab}
+    local goal,spots = Q.goal(state,defs)
     I.fit()
     if tr then
         -- The camera climbs through the door. One ease for both tables.
@@ -421,20 +448,20 @@ local function draw(state,forests,lab)
             I.origin(origins.a,top+v[2])
             S.forest(state.match.time,v[1])
         end
-        for _,v in ipairs({{tr.from,down},{tr.to,down-1096}}) do world(forests[v[1]],state,v[1],v[2]) end
+        for _,v in ipairs({{tr.from,down},{tr.to,down-1096}}) do world(forests[v[1]],state,v[1],v[2],spots) end
         I.origin(origins.a,top)
         local g = tr.t/Q.TRAVEL
         ball(tr.x+(320-tr.x)*g,18+(846-18)*g*g*(3-2*g),state.fire,state.match.time)
     else
         I.origin(origins.a,top)
         S.forest(state.match.time,q.area)
-        world(defs.a,state,q.area)
+        world(defs.a,state,q.area,0,spots)
     end
     I.origin(origins.b,top)
     S.lab(state.match.time)
     I.origin(0,0)
-    shrine(state)
-    world(defs.b,state)
+    shrine(state,goal)
+    world(defs.b,state,nil,0,spots)
     if state.quest.stage==6 then
         I.origin(0,0)
         for _,x in ipairs({532,1436}) do

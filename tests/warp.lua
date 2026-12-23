@@ -282,6 +282,46 @@ do
   assert(env.state.version and env.state.quest.area==1 and env.state.aim)
 end
 
+-- Every goal points at something on the table the ball is on.
+do
+  local m = start(1)
+  local st,q = env.state,env.state.quest
+  local function goal(stage,area,id,open)
+    q.stage,q.area,q.open,m.active,m.phase = stage,area,open or false,id,"play"
+    local text,spots = quest.goal(st,{a=areas[area],b=require("shared/board_b")})
+    for _,p in ipairs(spots) do assert(p.id==id and p.x and p.y and p.r) end
+    draw_all()
+    return text,spots
+  end
+  local text,spots = goal(1,1,"a")
+  assert(text=="Hit a campfire" and #spots==3)
+  st.fire = true
+  text,spots = goal(1,1,"a")
+  assert(#spots==1 and spots[1].x==areas[1].tube.mouth.x)
+  st.flames[2] = true
+  text,spots = goal(1,1,"b")
+  assert(text=="Strike the wicks" and #spots==2, "lit wicks are done")
+  st.fire = false
+  text,spots = goal(2,1,"a")
+  assert(spots[1].up and spots[1].x==areas[1].door.x)
+  text,spots = goal(2,2,"a")
+  assert(text=="Break its shield" and spots[1].button[1]==2)
+  q.ward = m.time+2
+  text,spots = goal(2,2,"a")
+  assert(text=="Flip into the monster" and not spots[1].button)
+  q.ward = 0
+  for stage=1,5 do
+    for area=1,3 do
+      for _,id in ipairs({"a","b"}) do
+        for _,open in ipairs({false,true}) do
+          text,spots = goal(stage,area,id,open)
+          assert(#spots>0 and #text>0, "a goal without a place")
+        end
+      end
+    end
+  end
+end
+
 -- On a pad every button has one job and the stick only aims.
 do
   local key = env.hud.key
