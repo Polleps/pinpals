@@ -55,8 +55,8 @@ ritual.
    three claws hold Thorn Hollow. Clear both tables, in any order.
 
 Drains preserve ritual progress and enemy damage. Each ritual primes a
-jackpot. After victory, P1 releases both flippers and presses them together
-to start over.
+jackpot. After the last blow a short
+ending plays. A starts a new run, and after half a minute it starts by itself.
 
 Fast shots over the two bars on the Forest floor charge the gate. Hold it
 open for a ramp shot.

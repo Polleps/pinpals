@@ -27,9 +27,13 @@
     {"cmd":"lua for i,f in ipairs(state.quest.foes) do f.hp = i==1 and 1 or 0 end;state.ball.x=212+34*math.sin(0.7*state.match.time);state.ball.y=670;state.ball.vx=0;state.ball.vy=-600"},
     {"ticks":2},
     {"expect":"/state/quest/stage","equals":6},
-    {"capture":"victory.png"},
-    {"ticks":2},
-    {"ticks":1,"hold":["LB","RB"]},
+    {"ticks":200},
+    {"capture":"burst.png"},
+    {"ticks":700},
+    {"capture":"dawn.png"},
+    {"ticks":540},
+    {"capture":"title.png"},
+    {"ticks":2,"hold":["A"]},
     {"expect":"/state/quest/stage","equals":1},
     {"expect":"/errors","equals":[]}
   ]

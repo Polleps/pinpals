@@ -186,16 +186,24 @@ local function check_quest()
   pass("b")
   clear("a",6)
   assert(q.stage==6 and state.rituals==5)
-  local time=s.time
+  -- The ending never stands still, and a new run always follows.
+  local time = s.time
   run(10)
-  assert(s.time==time)
-  assert(finished==0, "the victory screen stays up for a while")
-  run(120*13)
-  assert(finished==1, "one finish tells the party the run is over")
-  keys[1].held.left_shoulder,keys[1].held.right_shoulder=true,true
-  run(1)
-  keys[1].held.left_shoulder,keys[1].held.right_shoulder=false,false
+  assert(s.time>time and state.runtime)
+  assert(finished==0)
+  keys[1].held.south = true
+  run(120*5)
+  assert(state.quest.stage==6, "the story is not skipped by a button from the fight")
+  keys[1].held.south = false
+  run(120*6)
+  assert(finished==1 and state.quest.stage==6)
+  keys[1].held.south = true
+  run(2)
+  keys[1].held.south = false
   assert(env.state.quest.stage==1 and env.state.match.stats.score==0 and not state.ball)
+  env.state.quest.stage = 6
+  run(120*35)
+  assert(finished==2 and env.state.quest.stage==1, "without a button the next run starts by itself")
 end
 check_quest()
 

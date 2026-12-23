@@ -158,7 +158,7 @@ function Q.goal(state,defs)
     local function add(x,y,r,button,up)
         spots[#spots+1] = {id=id,x=x,y=y,r=r,button=button,up=up}
     end
-    if q.stage==6 then return "Both flips to replay",spots end
+    if q.stage==6 then return "",spots end
     if q.travel or s.transit or s.phase=="drain" then return "",spots end
     if s.phase=="purgatory" then
         local p = def.devices[1].up

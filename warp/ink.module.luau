@@ -4,10 +4,10 @@ local k, ox, oy, baseX, baseY
 function M.origin(x,y)
     ox,oy = baseX+x*k,baseY+y*k
 end
-function M.fit()
+function M.fit(dx,dy)
     local w,h = hud.size()
     k = math.min(h/1080,w/1536)
-    baseX,baseY = (w-1920*k)/2,(h-1080*k)/2
+    baseX,baseY = (w-1920*k)/2+(dx or 0)*k,(h-1080*k)/2+(dy or 0)*k
     M.origin(0,0)
     hud.box(0,0,w,h,"#090916")
 end

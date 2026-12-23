@@ -4,6 +4,7 @@ local physics = require("physics")
 local I = require("ink")
 local Seats = require("seats")
 local S = require("scenery")
+local ending = require("ending")
 local C = require("shared/constants")
 local box,dot,poly,line,text = I.box,I.dot,I.poly,I.line,I.text
 local cream,gold,ink = "#fff1bd","#ecb464","#090914"
@@ -403,7 +404,7 @@ local function shrine(state,goal)
         end
     elseif q.stage==6 then
         text("The king has fallen",mid,642,22,mint)
-        goal=Seats.label(1).."   "..goal
+        goal=""
     else
         Q.foes(q,"b",s.time)
         for i,foe in ipairs(q.foes) do
@@ -415,9 +416,7 @@ local function shrine(state,goal)
     local opSeat = a and 2 or 1
     local op = Seats.label(opSeat)
     if q.stage==6 then
-        text("RUN COMPLETE",mid,783,27,gold)
-        text(math.floor(s.time/60).." min   "..math.floor(s.time%60).." sec",mid,835,25,cream)
-        text(s.stats.passes.." passes",mid,883,23,mint)
+        text("The light breaks through",mid,835,25,cream)
     elseif s.phase=="purgatory" then
         text(op.."   RESCUE",mid,793,29,rose)
         text("Raise the post now",mid,845,23,cream)
@@ -454,7 +453,13 @@ local function draw(state,forests,lab)
     local defs = {a=forests[q.area],b=lab}
     local goal,spots = Q.goal(state,defs)
     goal = string.gsub(goal,"%%s",function() return Seats.label(state.match.active=="a" and 2 or 1) end)
-    I.fit()
+    local over = q.stage==6 and state.victory/120
+    if over and over>=ending.DAWN then
+        I.fit()
+        ending.dawn(state)
+        return
+    end
+    if over then I.fit(ending.shake(over)) else I.fit() end
     if tr then
         -- The camera climbs through the door. One ease for both tables.
         local f = math.max(0,math.min(1,(tr.t-0.15)/(Q.TRAVEL-0.3)))
@@ -477,15 +482,10 @@ local function draw(state,forests,lab)
     I.origin(0,0)
     shrine(state,goal)
     world(defs.b,state,nil,0,spots)
-    if state.quest.stage==6 then
-        I.origin(0,0)
-        for _,x in ipairs({532,1436}) do
-            I.halo(x,480,306,"#ffc54d")
-            for i=1,42 do
-                local angle,r=i*2.4,64+4*i
-                I.star(x+r*math.cos(angle),480+r*math.sin(angle),4+i%11,gold)
-            end
-        end
+    if over then
+        local last = q.bursts and q.bursts[#q.bursts]
+        ending.burst(over,last and origins[last.id]+last.x or mid,last and top+last.y or 271)
+        return
     end
     -- The way across: the ball flies it, and it shows when a pass is next.
     local tr = state.match.transit

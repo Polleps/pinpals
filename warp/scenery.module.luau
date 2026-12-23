@@ -22,6 +22,7 @@ local function flask(x,y,r,c,t)
     end
     dot(x-r*0.45,y-r*0.49,r*0.14,"#fff4d0")
 end
+S.pine = pine
 function S.skull(x,y,t,awake)
     local eye = awake and "#ff7040" or "#eaba70"
     I.halo(x,y,140,"#802b42")

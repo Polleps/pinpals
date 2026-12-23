@@ -3,6 +3,7 @@ local C = require("shared/constants")
 local rules = require("shared/state")
 local physics = require("physics")
 local art = require("art")
+local ending = require("ending")
 -- Three Forest tables and the Lab. They share their devices and counts, so
 -- one match state fits whichever Forest table is up.
 local forests = {
@@ -18,8 +19,6 @@ local function def(id)
     return id=="b" and lab or forests[state.quest.area]
 end
 local VERSION = 2
--- Time to enjoy the dawn before the party returns to the lobby.
-local VICTORY_TICKS = 12*120
 local flips = {"flip_left","flip_right"}
 
 -- The post on this table: raised for one bounce, then it winds up again.
@@ -43,7 +42,7 @@ local function init()
     state.flames = {}
     state.rituals = 0
     state.fire = false
-    state.victory = 0
+    state.victory,state.runtime = 0,nil
     for _,id in ipairs({"a","b"}) do physics.animate(state.match.boards[id],def(id)) end
 end
 
@@ -197,12 +196,25 @@ local function tick(_,inputs)
     -- A hot reload can leave a run from before the tables were split.
     if state.version~=VERSION then init() end
     if state.quest.stage==6 then
+        -- game.finish only tells the host. The game itself has to go on.
+        if not state.runtime then state.victory,state.runtime = 0,state.match.time end
+        for _,note in ipairs(ending.score) do
+            if state.victory==math.floor(note[1]*120) then sound.play(note[2],{pitch=note[3]}) end
+        end
         state.victory = state.victory+1
-        if state.victory==VICTORY_TICKS then game.finish() end
-        local seats=players.by_couch()
-        local held=controls(seats[1],1,inputs,seats[1])
-        if not held[1] and not held[2] then state.quest.restart=true end
-        if state.quest.restart and held[1] and held[2] then init() end
+        state.match.time = state.match.time+1/120
+        if state.victory==ending.TITLE*120 then game.finish() end
+        local seats,pressed = players.by_couch(),false
+        for i=1,2 do
+            if seats[i] and not seats[i].bot then
+                local held = controls(seats[i],i,inputs,seats[1])
+                pressed = pressed or held[3] or held[1] and held[2]
+            end
+        end
+        -- Buttons still down from the fight don't count.
+        if not pressed then state.quest.restart = true end
+        if state.victory>=ending.OVER*120 or
+            pressed and state.quest.restart and state.victory>ending.TITLE*120 then init() end
         return
     end
     inputStep(inputs)
