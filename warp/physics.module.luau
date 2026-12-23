@@ -199,22 +199,10 @@ local function ride(b, r)
     end
 end
 
-local function magnet(b, d, dev)
-    if not rules.device_live(dev) then b.caught = false return false end
-    local dx, dy = d.x-b.x, d.y-b.y
-    if dx*dx+dy*dy > d.r*d.r then return false end
-    if not b.caught then event(b,"magnet") end
-    b.caught = true
-    b.x,b.y,b.vx,b.vy = b.x+dx*0.12,b.y+dy*0.12,0,0
-    return true
-end
-
-function M.step(b, def, board, warded, doorOpen)
+function M.step(b, def, board, doorOpen)
     b.events = {}
     local r = def.ramps[1]
     if b.distance then ride(b,r) return b.events end
-    -- The same button casts the ward. Let its rising shot pass through.
-    if board.devices.magnet and not (warded and b.struck and b.vy<0) and magnet(b,def.devices[2],board.devices.magnet) then return b.events end
     local speed = sqrt(b.vx^2+b.vy^2)
     local scale = min(1-C.BALL_DAMPING*dt,C.BALL_MAX_SPEED/max(1,speed))
     b.vx, b.vy = b.vx*scale, b.vy*scale+C.GRAVITY_PX*dt

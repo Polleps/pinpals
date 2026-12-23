@@ -243,14 +243,6 @@ local function mechanisms(def,b,t,c,q,area,state)
             box(sw.x-77+i*39,sw.y-7,35,14,i<=n and mint or "#406362",3)
         end
         I.path(def.circuits[1].wire,2,n==2 and mint or "#638678")
-    else
-        local dev = b.devices.magnet
-        local color = dev.cooldown>0 and "#885877" or "#85eaff"
-        if dev.commanded then I.halo(d.x,d.y,d.r*1.3,color) end
-        I.ring(d.x,d.y,d.r,2,color)
-        I.ring(d.x,d.y,32-10*dev.p,2,color,8)
-        I.star(d.x,d.y,16,color)
-        button(op,3,"A",d.x+d.r+20,d.y,state)
     end
 end
 

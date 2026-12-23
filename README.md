@@ -21,7 +21,7 @@ the table: rings close in on it and an arrow points at it.
 |---|---|---|---|
 | LB, RB | The flippers on your own table | A / D | ← / → |
 | Left stick | Aim your pass; the needle on your portal shows where | A / D | ← / → |
-| A | Your partner's gate or magnet, and break a shield | W | ↑ |
+| A | Break a monster's shield, and open the Forest's gate for your partner | W | ↑ |
 | B | Your partner's centre post, also for a rescue: one bounce, then 30 s to wind up | S | ↓ |
 | X | Move your partner's outlane guard to the other side | R | F |
 
@@ -40,7 +40,7 @@ A rescue spends the stored bank bonuses. The green outlane guard needs
 The operator taps the device button just before the flipper shoots. A green
 ring gives you 2.2 seconds to hit the monster with a rising flipper shot.
 One hit spends the opening and earns 500 points. Wait for the recharge and
-tap again. Holding the button still operates the gate or magnet.
+tap again. Holding the button still operates the gate.
 
 1. **Light the circle.** Hit an Emberwood campfire and pass the burning ball
    to the Lab. Hit all three wicks beside the portal. Lit wicks survive a
@@ -64,8 +64,7 @@ jackpot. After victory, P1 releases both flippers and presses them together
 to start over.
 
 Fast shots over the two bars on the Forest floor charge the gate. Hold it
-open for a ramp shot. In the Lab use the blue magnet to catch the ball
-above the right bat, then release. A catch ends a ramp combo.
+open for a ramp shot.
 
 ## Splitscreen Club
 

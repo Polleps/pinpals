@@ -12,6 +12,8 @@ local forests = {
 }
 forests[1].door = {x=490,w=116}
 local lab = physics.prepare(require("shared/board_b"))
+-- The LÖVE game's Lab has a magnet as well. Here it only has its post.
+lab.devices = {lab.devices[1]}
 local function def(id)
     return id=="b" and lab or forests[state.quest.area]
 end
@@ -58,7 +60,7 @@ local function bot(seat)
     if state.quest.grab then return {false,false,false,true} end
     local outside = math.abs(b.x-centre)>184 and b.y>510 and b.y<680
     local swap = outside and (board.guard=="left") ~= (b.x<centre)
-    local gate = s.active=="a" or (b.y>540 and b.y<630 and b.x>255 and b.vy>0)
+    local gate = s.active=="a"
     if quest.enemy(state.quest,s.active,s.time) then
         gate = b.y>685 and b.vy>0 and s.time>=state.quest.ready
     end
@@ -115,7 +117,7 @@ local function inputStep(inputs)
         end
         -- A button always does the same, wherever the ball is.
         own.flippers.left, own.flippers.right = held[1]==true, held[2]==true
-        other.devices[other.device_for.operator_gate].commanded = held[3]==true
+        if other.devices.gate then other.devices.gate.commanded = held[3]==true end
         local post = other.devices.post
         post.pressed = held[4]==true
         post.commanded = s.time<(post.upUntil or 0)
@@ -162,7 +164,7 @@ local function step()
     local b = state.ball
     if not b or quest.captive(state) then return end
     state.quest.launch=nil
-    local events = physics.step(b,def(b.id),s.boards[b.id],state.quest.ward>s.time,b.id=="a" and quest.doorOpen(state.quest))
+    local events = physics.step(b,def(b.id),s.boards[b.id],b.id=="a" and quest.doorOpen(state.quest))
     quest.route(state,events)
     rules.consume(s,events)
     for _, ev in ipairs(events) do
@@ -225,7 +227,7 @@ return {
         {"LB","Your left flipper"},
         {"RB","Your right flipper"},
         {"move","Aim your pass"},
-        {"A","Partner's gate, magnet and shield breaker"},
+        {"A","Shield breaker, and the Forest's gate"},
         {"B","Partner's centre post: one bounce, then 30 seconds to wind up"},
         {"X","Partner's side guard"},
     },

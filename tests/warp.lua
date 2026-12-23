@@ -315,6 +315,17 @@ for id,cx in pairs({a=320,b=224}) do
   assert(not post.commanded and post.p>0.1 and not post.ready)
 end
 
+-- A run that still has a magnet in it from before a hot reload plays on.
+do
+  local m = start(1)
+  m.boards.b.devices.magnet = {commanded=true,cooldown=0,p=0}
+  m.boards.b.device_for.operator_gate = "magnet"
+  m.phase, m.active = "play", "b"
+  launch("b",292,600,0,60)
+  run(40)
+  assert(env.state.ball.y>650, "nothing catches the ball")
+end
+
 -- A hot reload over a run from before the tables were split starts afresh.
 do
   start(1)
@@ -419,7 +430,7 @@ for _,phase in ipairs({"serve","play","transit","drain","purgatory"}) do
     for i=1,2 do keys[i].held.left_shoulder, keys[i].held.south = true, true end
     game.tick(1/120,keys)
     assert(match.boards.a.flippers.left and match.boards.b.flippers.left, phase..active)
-    assert(match.boards.a.devices.gate.commanded and match.boards.b.devices.magnet.commanded)
+    assert(match.boards.a.devices.gate.commanded and not match.boards.b.devices.magnet)
     for i=1,2 do keys[i].held.left_shoulder, keys[i].held.south = false, false end
     game.tick(1/120,keys)
     assert(not match.boards.a.flippers.left and not match.boards.b.flippers.left)
