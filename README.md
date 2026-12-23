@@ -18,7 +18,7 @@ draws each button next to the thing it moves.
 
 | Pad | What it does | P1 keys | P2 keys |
 |---|---|---|---|
-| LB, RB (or triggers) | The flippers on your own table | A / D | ← / → |
+| LB, RB | The flippers on your own table | A / D | ← / → |
 | Left stick | Aim your pass; the needle on your portal shows where | A / D | ← / → |
 | A | Your partner's gate or magnet, and break a shield | W | ↑ |
 | B | Your partner's centre post, also for a rescue | S | ↓ |

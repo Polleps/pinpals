@@ -66,7 +66,7 @@ local function controls(p, seat, inputs, first)
     if not pad then return {},0 end
     local h,aim = pad.held,pad.move_x
     if hud.key(p.id,"A")==nil then
-        return {h.left_shoulder or h.left_trigger, h.right_shoulder or h.right_trigger,
+        return {h.left_shoulder, h.right_shoulder,
             h.south, h.east, h.west},aim
     end
     local left,right = aim < -0.4 or h.left_shoulder, aim > 0.4 or h.right_shoulder
