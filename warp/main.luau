@@ -7,6 +7,8 @@ local defs = {
     a = physics.prepare(require("shared/board_a")),
     b = physics.prepare(require("shared/board_b")),
 }
+-- Time to enjoy the dawn before the party returns to the lobby.
+local VICTORY_TICKS = 12*120
 local actions = {"flip_left","flip_right","operator_gate","operator_paddle"}
 
 local function init()
@@ -18,6 +20,7 @@ local function init()
     state.flames = {}
     state.rituals = 0
     state.fire = false
+    state.victory = 0
     for id, def in pairs(defs) do physics.animate(state.match.boards[id],def) end
 end
 
@@ -112,6 +115,8 @@ end
 
 local function tick(_,inputs)
     if state.quest.stage==6 then
+        state.victory = state.victory+1
+        if state.victory==VICTORY_TICKS then game.finish() end
         local seats=players.by_couch()
         local held=controls(seats[1],1,inputs,seats[1])
         if not held[1] and not held[2] then state.quest.restart=true end

@@ -1,11 +1,12 @@
 -- Run the Warp hooks with synthetic seats, no GPU or LÖVE. The .luau
 -- modules deliberately stay in the subset LuaJIT can exercise as well.
 package.path = "warp/?.module.luau;" .. package.path
-local seats = { {id=1}, {id=2} }
+local seats, finished = { {id=1}, {id=2} }, 0
 local env = setmetatable({
   players = { by_couch = function() return seats end },
   sound = { play = function() end },
   hud = { key = function() return "Space" end },
+  game = { finish = function() finished = finished+1 end },
   random = { range = function(a,b) return a+(b-a)*math.random() end },
 }, {__index=_G})
 local game = setfenv(assert(loadfile("warp/main.luau")),env)()
@@ -175,6 +176,9 @@ local function check_quest()
   local time=s.time
   run(10)
   assert(s.time==time)
+  assert(finished==0, "the victory screen stays up for a while")
+  run(120*13)
+  assert(finished==1, "one finish tells the party the run is over")
   keys[1].held.west,keys[1].held.north=true,true
   run(1)
   keys[1].held.west,keys[1].held.north=false,false

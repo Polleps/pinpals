@@ -3,6 +3,7 @@ local Q = require("quest")
 local monsters = require("monsters")
 local physics = require("physics")
 local I = require("ink")
+local Seats = require("seats")
 local S = require("scenery")
 local C = require("shared/constants")
 local box,dot,poly,line,text = I.box,I.dot,I.poly,I.line,I.text
@@ -250,10 +251,10 @@ local function world(def,state)
         ball(state.ball.x,state.ball.y,state.fire,t,state.ball.z)
     end
     local title = forest and string.upper(Q.places[q.area]) or "THE LAB"
-    local number = forest and "P1" or "P2"
+    local seat = forest and 1 or 2
     box(w/2-162,-76,324,76,"#090914ce",14)
-    text(number.."    "..title,w/2,-68,30,c)
-    text(active and "FLIPPERS" or "OPERATOR",w/2,-33,19,cream)
+    text(title,w/2,-68,30,c)
+    text(Seats.label(seat).."    "..(active and "FLIPPERS" or "OPERATOR"),w/2,-33,19,Seats.color(seat,cream))
     for _,d in ipairs({-1,1}) do
         I.star(w/2+d*141,-39,active and 16 or 7,c)
         line(w/2+d*158,-39,w/2+d*(w/2-34),-39,2,c)
@@ -302,25 +303,26 @@ local function shrine(state)
             or (a and "Hit a campfire" or "Pass to the Forest")
     elseif q.stage==6 then
         text("The king has fallen",mid,642,22,mint)
-        goal="P1   Both flips to replay"
+        goal=Seats.label(1).."   Both flips to replay"
     else
         for i=1,Q.health(q) do dot(mid+30*(i-(Q.health(q)+1)/2),655,8,i<=q.hp and rose or "#573344") end
         if hunting then
             goal=q.stage==5 and a and "Shoot the claw" or "Flip into the monster"
         elseif q.stage==4 or q.open then goal="Pass to the Lab"
         elseif not a then goal="Pass to "..Q.places[Q.destination(q)]
-        else goal="P1   W / A to go deeper" end
+        else goal=Seats.label(1).."   "..Seats.key(1,"A","W / A").." to go deeper" end
     end
     text(goal,mid,687,23,cream)
     divider(747)
-    local op = s.active=="a" and "P2" or "P1"
+    local opSeat = a and 2 or 1
+    local op = Seats.label(opSeat)
     if q.stage==6 then
         text("RUN COMPLETE",mid,783,27,gold)
         text(math.floor(s.time/60).." min   "..math.floor(s.time%60).." sec",mid,835,25,cream)
         text(s.stats.passes.." passes",mid,883,23,mint)
     elseif q.grab then
-        text("P1   BREAK FREE",mid,793,29,rose)
-        text("Tap S / B now",mid,845,23,cream)
+        text(Seats.label(1).."   BREAK FREE",mid,793,29,rose)
+        text("Tap "..Seats.key(1,"B","S / B").." now",mid,845,23,cream)
         box(mid-116,901,232*(q.grab-s.time)/1.6,7,rose)
     elseif s.phase=="purgatory" then
         text(op.."   RESCUE",mid,793,29,rose)
@@ -334,13 +336,13 @@ local function shrine(state)
         if hunting then
             local clock=q.ward>s.time and q.ward or q.ready
             status=q.ward>s.time and "WARD OPEN" or q.ready>s.time and "Recharging" or
-                (a and "UP / A   Break shield" or "W / A   Break shield")
+                Seats.key(opSeat,"A",a and "UP / A" or "W / A").."   Break shield"
             if clock>s.time then box(mid-110,853,220*(clock-s.time)/2.2,4,mint) end
         end
         text(status,mid,818,22,mint)
         text("Guard   "..(b.guard_cooldown>0 and math.ceil(b.guard_cooldown).."s" or b.guard),mid,861,22,cream)
         local hint = b.devices.post.commanded and "Post raised" or "Post down"
-        if a and q.unlocked>1 then hint="P1   W / S   Travel   "..q.area.."/"..q.unlocked end
+        if a and q.unlocked>1 then hint=Seats.label(1).."   "..Seats.key(1,"A","W").." / "..Seats.key(1,"B","S").."   Travel   "..q.area.."/"..q.unlocked end
         text(hint,mid,897,22,cream)
     end
     divider(957)

@@ -59,6 +59,15 @@ Fast shots over the two bars on the Forest floor charge the gate. Hold it
 open for a ramp shot. In the Lab use the blue magnet to catch the ball
 above the right bat, then release. A catch ends a ramp combo.
 
+## Splitscreen Club
+
+Warp connects the game to a [Splitscreen Club](https://splitscreen.club) party:
+the lobby starts it, seats the players and pauses it. `warp/seats.module.luau`
+puts the lobby's names and colours on the tables and names each player's own
+buttons. Who sits left on the couch plays the Forest. Twelve seconds after
+victory `game.finish()` takes the party back to the lobby, unless P1 replays
+first. `warp/gamenight.json` describes the game for the catalogue.
+
 ## Develop
 
 The Warp game lives in `warp/`. Its Luau hooks step a single-disc simulation
