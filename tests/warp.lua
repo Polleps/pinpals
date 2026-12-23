@@ -94,6 +94,94 @@ run(1)
 assert(s.stats.rescues==1 and s.phase=="serve")
 keys[1].held.east = false
 
+-- Continue from the actual torch clear above, including the rescue.
+local quest = require("quest")
+local function check_quest()
+  local state = env.state
+  local q = state.quest
+  local function pass(id)
+    local p = require("shared/board_"..id).tube.mouth
+    launch(id,p.x,p.y+18,0,-900)
+    run(1)
+    assert(s.phase=="transit")
+    run(99)
+    assert(s.phase=="play" and s.active~=id)
+  end
+
+  local function attack(ward)
+    s.time = s.time+4
+    local id = s.active
+    local kind,x,y = quest.enemy(q,id,s.time)
+    assert(kind)
+    launch(id,x,y,0,-600)
+    state.ball.struck = true
+    if ward then
+      keys[1].held.up = id=="a"
+      keys[1].move_y = id=="b" and 1 or 0
+    end
+    run(1)
+    keys[1].held.up,keys[1].move_y = false,0
+    run(1)
+    assert(q.hit and q.hit.blocked==not ward and s.time-q.hit.time<0.1)
+  end
+
+  run(140)
+  pass("b")
+  assert(q.area==2 and q.unlocked==2)
+  assert(not quest.travel(state,3))
+  launch("a",340,115,0,500)
+  keys[1].move_y=-1
+  run(1)
+  assert(q.pending==1 and q.area==2,"no travel inside a new bumper")
+  keys[1].move_y=0
+  run(15)
+  assert(q.area==1)
+  keys[1].move_y=1
+  run(1)
+  keys[1].move_y=0
+  run(1)
+  assert(q.area==2)
+  attack(false)
+  assert(q.hp==2 and state.ball.vy>0)
+  attack(true)
+  attack(true)
+  assert(q.stage==3 and q.unlocked==3)
+  assert(quest.travel(state,3))
+  for _=1,3 do attack(true) end
+  assert(q.stage==4)
+  launch("a",348,129,0,-600)
+  state.ball.struck=true
+  run(1)
+  assert(s.phase=="transit" and q.launch)
+  run(99)
+  attack(false)
+  assert(q.grab)
+  keys[1].move_y=-1
+  run(1)
+  keys[1].move_y=0
+  run(1)
+  assert(not q.grab and state.ball.vy<0)
+  for _=1,3 do attack(true) end
+  assert(q.stage==5)
+  for i=1,3 do
+    assert(not q.open and not quest.input(state,1,3))
+    pass("b")
+    attack(true)
+    assert(q.open and q.hp==4-i)
+    pass("a")
+    attack(true)
+  end
+  assert(q.stage==6 and state.rituals==5)
+  local time=s.time
+  run(10)
+  assert(s.time==time)
+  keys[1].held.west,keys[1].held.north=true,true
+  run(1)
+  keys[1].held.west,keys[1].held.north=false,false
+  assert(env.state.quest.stage==1 and env.state.match.stats.score==0 and not state.ball)
+end
+check_quest()
+
 seats[1].bot, seats[2].bot = true,true
 local passes = 0
 for seed=1,6 do
@@ -103,3 +191,18 @@ for seed=1,6 do
 end
 assert(passes>0,"bot rally never crossed the tube")
 print("Warp hooks passed, "..passes.." bot passes across six 90s runs")
+
+-- Optional long probe, running the same controls as the single-player partner.
+if os.getenv("PINPALS_RUNS") then
+  for seed=1,tonumber(os.getenv("PINPALS_RUNS")) do
+    s=start(seed)
+    for second=1,1800 do
+      run(120)
+      if env.state.quest.stage==6 then
+        print("Victory",seed,second,s.stats.passes)
+        break
+      end
+    end
+    assert(env.state.quest.stage==6,"unfinished run for seed "..seed)
+  end
+end

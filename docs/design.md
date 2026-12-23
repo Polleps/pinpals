@@ -22,8 +22,9 @@ trying to help. The moment the ball crosses a tube, the roles swap.
 It is a game about handing something fragile to a friend, and about the friend
 rearranging the floor beneath it while shouting about what they're doing.
 
-**The run ends in victory when the demon falls.** §11 describes the planned run.
-The playable prototype still pairs Foundry and Glasshouse in an endless rally.
+**The run ends in victory when the demon falls.** The [Warp game](../README.md#the-summoning-run)
+implements five rituals, including the cross-world fight. The LÖVE reference
+prototype still pairs Foundry and Glasshouse in an endless rally.
 
 ## 2. Design pillars
 
@@ -423,7 +424,16 @@ All four are **built as of 2026-09-06**; the notes say how.
 ## 11. The summoning run
 
 **DECIDED** — The team works through a series of rituals, summons the demon
-and fights it together. Both boards contribute throughout. The encounters below
+and fights it together. Both boards contribute throughout.
+
+**In Warp.** The circle opens Moonfen, where the wraith guards the route to
+Thorn Hollow. Defeating the widow opens the Lab breach. Sealing the breach
+summons the Hollow King. A timed operator ward and a rising flipper shot
+are required for each wound. The shared approach to the flippers stays
+familiar across clearings while the upper shot layouts change. Players can
+return to any unlocked clearing.
+
+The encounters below
 are design proposals. Their order, number and exact rules are open.
 
 ### 11.1 How a run could unfold
