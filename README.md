@@ -2,7 +2,7 @@
 
 Two players share a ball between the Forest and the Lab. The player on the
 active table flips. The other player controls devices on that same table.
-Shoot up the lane marked **PASS** to send the ball through the veil and
+Shoot up the lane marked with your partner's name to send the ball through the veil and
 swap roles. Complete five rituals to defeat the Hollow King.
 
 ## Play in Warp
@@ -52,9 +52,7 @@ ritual.
    Thorn Hollow. The widow has four small spiders around her.
 4. **Seal the breach.** Pass to the Lab and clear the four tentacles.
 5. **Defeat the Hollow King.** He stands in the Lab with two tentacles, and his
-   three claws hold Thorn Hollow. Clear both tables, in any order. Once a
-   table is clear, a flipper shot into a thorn pod or wick marked PASS also
-   sends the ball across.
+   three claws hold Thorn Hollow. Clear both tables, in any order.
 
 Drains preserve ritual progress and enemy damage. Each ritual primes a
 jackpot. After victory, P1 releases both flippers and presses them together

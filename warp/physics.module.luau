@@ -84,7 +84,7 @@ local function contact(b, x,y, u,v, width, bounce, kind, index, spin, lift)
         if kind == "post" then kick = max(kick, approach+M.POST_KICK) end
     end
     b.vx, b.vy = b.vx+nx*kick, b.vy+ny*kick
-    if spin and spin~=0 and b.vy < -150 then b.struck,b.played=true,true end
+    if spin and spin~=0 and b.vy < -150 then b.played=true end
 end
 
 local function bar(b, spec, x, y, kind, i, lift)

@@ -109,25 +109,6 @@ local function complete(state)
     chapter(q,q.stage+1)
 end
 
--- In the last two rituals, once a table is clear, a struck thorn pod or a Lab
--- torch also sends the ball to the other one. Serves can't take these.
-function Q.shortcut(q,id)
-    if q.stage~=4 and q.stage~=5 or id=="a" and q.area~=3 then return false end
-    return #Q.foes(q,id,0)==0
-end
-
-function Q.route(state,events)
-    local q,b=state.quest,state.ball
-    if not b.struck or not Q.shortcut(q,b.id) then return end
-    for _,ev in ipairs(events) do
-        if ev.kind=="bumper" or (ev.kind=="target" and ev.index<=3) then
-            table.insert(events,{kind="tube",board=b.id,x=b.x,y=b.y,speed=ev.speed})
-            q.launch={x=b.x,y=b.y}
-            return
-        end
-    end
-end
-
 function Q.event(state,ev)
     local q = state.quest
     if q.stage==1 then
@@ -143,13 +124,12 @@ function Q.event(state,ev)
     end
 end
 
--- The fen has a current, and a shot only counts as one while it rises.
+-- The fen has a current.
 function Q.drift(state)
     local b,q = state.ball,state.quest
     if b.id=="a" and q.area==2 and b.y>490 and b.y<720 and not b.distance then
         b.vx = b.vx+math.sin(state.match.time*1.7)*1.3
     end
-    if b.vy>=0 then b.struck=false end
 end
 
 -- Every hit hurts, from any side. The ball has bounced off already.
@@ -168,7 +148,7 @@ function Q.strike(state,foe)
     return "dead"
 end
 
--- The next step: what to call it, and the spots on the table it is about.
+-- The next step: what to call it (%s is the partner), and the spots on the table it is about.
 -- A spot may carry the button that does it: {seat, index, name, x, y}.
 function Q.goal(state,defs)
     local q,s = state.quest,state.match
@@ -188,18 +168,15 @@ function Q.goal(state,defs)
     local function pass(goal)
         local p = def.tube.mouth
         add(p.x,p.y,34)
-        if Q.shortcut(q,id) then
-            if a then for _,p in ipairs(def.bumpers) do add(p.x,p.y,36) end
-            else for i=1,3 do add(def.targets[i].x,def.targets[i].y-6,17) end end
-        end
+        spots[1].pass = true
         return goal,spots
     end
     if q.stage==1 then
         if a then
-            if state.fire then return pass("Pass the burning ball") end
+            if state.fire then return pass("Pass the fire to %s") end
             for _,p in ipairs(def.bumpers) do add(p.x,p.y,34) end
             return "Hit a campfire",spots
-        elseif not state.fire then return pass("Pass to the Forest") end
+        elseif not state.fire then return pass("Pass to %s") end
         for i=1,3 do
             if not state.flames[i] then add(def.targets[i].x,def.targets[i].y-6,17) end
         end
@@ -217,7 +194,7 @@ function Q.goal(state,defs)
         add(def.door.x,0,def.door.w/2,nil,true)
         return "Shoot through the gate",spots
     end
-    return pass(a and "Pass to the Lab" or "Pass to the Forest")
+    return pass("Pass to %s")
 end
 
 return Q

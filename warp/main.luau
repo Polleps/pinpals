@@ -156,11 +156,9 @@ local function step()
     end
     local b = state.ball
     if not b then return end
-    state.quest.launch=nil
     quest.drift(state)
     local enemies = quest.foes(state.quest,b.id,s.time)
     local events = physics.step(b,def(b.id),s.boards[b.id],b.id=="a" and quest.doorOpen(state.quest),enemies)
-    quest.route(state,events)
     rules.consume(s,events)
     for _, ev in ipairs(events) do
         if ev.kind=="door" then

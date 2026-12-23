@@ -101,7 +101,7 @@ local function beacon(p,t,state)
     end
 end
 
-local function portal(p,t,c,on)
+local function portal(p,t,c,on,to)
     if on then I.halo(p.x,p.y,58,c) else c="#63727f" end
     dot(p.x,p.y,25,gold)
     dot(p.x,p.y,22,ink)
@@ -115,10 +115,15 @@ local function portal(p,t,c,on)
     for j=1,3 do
         poly({-14,6,0,-5,14,6,0,2},c,p.x,p.y+27+17*j)
     end
-    text("PASS",p.x,p.y+82,17,cream)
+    -- Say what it does: the ball goes to your partner.
+    if on then
+        local half = 24+utf8.len(to)*7
+        box(p.x-half,p.y+78,half*2,32,"#090914e0",10)
+        text("TO "..to,p.x,p.y+82,21,"#fff2a8")
+    end
 end
 
-local function bumper(p,t,area,pass)
+local function bumper(p,t,area)
     local x,y = p.x,p.y
     if area~=1 then
         local c=area==2 and "#7cf2ed" or "#ff5975"
@@ -131,7 +136,6 @@ local function bumper(p,t,area,pass)
         end
         dot(x,y,19,ink)
         I.star(x,y,14,c)
-        if pass then text("PASS",x,y+31,17,cream) end
         return
     end
     I.halo(x,y,45,"#ff8331")
@@ -183,7 +187,7 @@ local function mechanisms(def,b,t,c,q,area,state)
     local own,op = def.id=="a" and 1 or 2,def.id=="a" and 2 or 1
     local theirs = Seats.color(op,def.id=="a" and rose or mint)
     if def.id=="a" then
-        for _,p in ipairs(def.bumpers) do bumper(p,t,area,Q.shortcut(q,"a")) end
+        for _,p in ipairs(def.bumpers) do bumper(p,t,area) end
     end
     for _, sl in ipairs(def.slingshots) do
         local p = sl.p
@@ -273,7 +277,6 @@ local function inserts(def,b,state)
             else dot(p.x,p.y-23,5,ink) end
         end
     end
-    if Q.shortcut(state.quest,def.id) and def.id=="b" then text("PASS",294,522,17,cream) end
     local x = def.size.w/2
     for j=1,8 do
         local dx = (j-4.5)*16
@@ -325,7 +328,7 @@ local function world(def,state,area,shift,spots)
     local mouth = def.tube.mouth
     local on = false
     for _,p in ipairs(spots) do on = on or p.id==id and p.x==mouth.x and p.y==mouth.y end
-    portal(mouth,t,c,on)
+    portal(mouth,t,c,on,Seats.label(forest and 2 or 1))
     needle(def.tube.mouth,state.aim[forest and 1 or 2],Seats.color(forest and 1 or 2,c))
     if not (forest and q.travel) then monsters.draw(q,id,t) end
     for _,p in ipairs(spots) do
@@ -450,6 +453,7 @@ local function draw(state,forests,lab)
     local tr = q.travel
     local defs = {a=forests[q.area],b=lab}
     local goal,spots = Q.goal(state,defs)
+    goal = string.gsub(goal,"%%s",function() return Seats.label(state.match.active=="a" and 2 or 1) end)
     I.fit()
     if tr then
         -- The camera climbs through the door. One ease for both tables.
@@ -483,13 +487,25 @@ local function draw(state,forests,lab)
             end
         end
     end
+    -- The way across: the ball flies it, and it shows when a pass is next.
     local tr = state.match.transit
-    if tr then
+    local from = tr and tr.from or spots[1] and spots[1].pass and state.match.active
+    if from then
         I.origin(0,top)
-        local p,q = state.quest.launch or defs[tr.from].tube.mouth,defs[tr.to].entry
-        local x1,x2 = origins[tr.from]+p.x,origins[tr.to]+q.x
+        local to = from=="a" and "b" or "a"
+        local p,q = defs[from].tube.mouth,defs[to].entry
+        local x1,x2 = origins[from]+p.x,origins[to]+q.x
         local function point(f)
             return x1+(x2-x1)*f,p.y+(q.y-p.y)*f-100*math.sin(f*math.pi)
+        end
+        if not tr then
+            for j=0,8 do
+                local f = (j/9+state.match.time*0.3)%1
+                local x,y = point(f)
+                dot(x,y,9*math.sin(f*math.pi)+2,ink)
+                dot(x,y,7*math.sin(f*math.pi)+1,"#fff2a8")
+            end
+            return
         end
         for j=1,38 do
             local x,y=point(j/39)

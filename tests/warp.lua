@@ -178,15 +178,11 @@ local function check_quest()
   assert(#quest.foes(q,"a",s.time)==5)
   clear("a",7)
   assert(q.stage==4)
-  launch("a",150,220,0,-600)
-  state.ball.struck=true
-  run(1)
-  assert(s.phase=="transit" and q.launch)
-  run(99)
+  pass("a")
   clear("b",6)
-  assert(q.stage==5 and not quest.shortcut(q,"b"))
+  assert(q.stage==5)
   clear("b",5)
-  assert(q.stage==5 and quest.shortcut(q,"b"), "the claws are still there")
+  assert(q.stage==5, "the claws are still there")
   pass("b")
   clear("a",6)
   assert(q.stage==6 and state.rituals==5)
@@ -376,7 +372,7 @@ do
   assert(text=="Hit a campfire" and #spots==3)
   st.fire = true
   text,spots = goal(1,1,"a")
-  assert(#spots==1 and spots[1].x==areas[1].tube.mouth.x)
+  assert(#spots==1 and spots[1].pass and spots[1].x==areas[1].tube.mouth.x)
   st.flames[2] = true
   text,spots = goal(1,1,"b")
   assert(text=="Strike the wicks" and #spots==2, "lit wicks are done")
@@ -390,6 +386,7 @@ do
       for _,id in ipairs({"a","b"}) do
         text,spots = goal(stage,area,id)
         assert(#spots>0 and #text>0, "a goal without a place")
+        for i,p in ipairs(spots) do assert(not p.pass or #spots==1, "one way to pass") end
       end
     end
   end
