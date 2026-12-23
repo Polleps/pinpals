@@ -2,7 +2,7 @@
 
 Two players share a ball between the Forest and the Lab. The player on the
 active table flips. The other player controls devices on that same table.
-Shoot up the lane marked with your partner's name to send the ball through the veil and
+Shoot up the centre lane to send the ball through the veil to your partner and
 swap roles. Complete five rituals to defeat the Hollow King.
 
 ## Play in Warp
@@ -25,8 +25,7 @@ the table: rings close in on it and an arrow points at it.
 | B | Your partner's centre post, also for a rescue: one bounce, then 30 s to wind up | S | ↓ |
 | X | Move your partner's outlane guard to the other side | R | F |
 
-Press Start or Escape for Warp's menu. The centre post
-stands for 1.4 seconds, throws the ball back up once and then needs 30 seconds.
+Press Start or Escape for Warp's menu. The centre post stands for 1.4 seconds, throws the ball back up once and then needs 30 seconds.
 The ring around its button shows how far it is. If it is ready when a ball
 drains, the operator can still raise it during the countdown.
 After a pass the
@@ -55,8 +54,7 @@ ritual.
    three claws hold Thorn Hollow. Clear both tables, in any order.
 
 Drains preserve ritual progress and enemy damage. Each ritual primes a
-jackpot. After the last blow a short
-ending plays. A starts a new run, and after half a minute it starts by itself.
+jackpot. After the last blow a short ending plays. A starts a new run, and after half a minute it starts by itself.
 
 Fast shots over the two bars on the Forest floor charge the gate. Hold it
 open for a ramp shot.
@@ -66,9 +64,9 @@ open for a ramp shot.
 Warp connects the game to a [Splitscreen Club](https://splitscreen.club) party:
 the lobby starts it, seats the players and pauses it. `warp/seats.module.luau`
 puts the lobby's names and colours on the tables and names each player's own
-buttons. Who sits left on the couch plays the Forest. Twelve seconds after
-victory `game.finish()` takes the party back to the lobby, unless P1 replays
-first. `warp/gamenight.json` describes the game for the catalogue.
+buttons. Who sits left on the couch plays the Forest. After the ending
+`game.finish()` tells the party a round is over, and the game starts the next
+run itself. `warp/gamenight.json` describes the game for the catalogue.
 
 ## Develop
 
@@ -90,7 +88,7 @@ standalone with `warp run warp`. Include its generated libraries when packaging.
   30-minute simulated limit each. The shorter default harness also checks
   all encounters, victory and replay with controlled shots.
 - `warp script warp warp/scripts/rituals.json --out build/rituals` stages
-  encounters for screenshots and verifies travel, ward and restart controls.
+  encounters for screenshots and verifies travel, the ending and restart controls.
 - `make warp-package` creates `build/pinpals-warp.zip`. Unzip it and run
   `warp run pinpals` with a compatible Warp binary.
 - `make love` starts the [LÖVE reference prototype](docs/prototype.md).
