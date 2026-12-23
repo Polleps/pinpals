@@ -226,7 +226,7 @@ local function mechanisms(def,b,t,c,q,area,state)
         line(px+20*math.sin(u),by-20*math.cos(u),px+20*math.sin(v),by-20*math.cos(v),lit and 4 or 3,
             lit and (wound==1 and theirs or gold) or "#3b3f52")
     end
-    if wound==1 then I.halo(px,by,34,theirs) end
+    if wound==1 then I.halo(px,by,34,"#fff2a8") end
     button(op,4,"B",px,by,state,wound<1)
     local d = def.devices[2]
     if b.devices.gate then

@@ -30,8 +30,8 @@ end
 
 local keys = {{move_x=0,move_y=0,held={}}, {move_x=0,move_y=0,held={}}}
 -- Every stretch is drawn for local play and for a party on pads, where
--- hud.key has no key to name.
-local party = { {id=1,name="Alexandria the Great",color="#ff0000"}, {id=2,name="Bo",color="#00ff00"} }
+-- hud.key has no key to name and a colour is a vector, not text.
+local party = { {id=1,name="Alexandria the Great",color={1,0,0}}, {id=2,name="Bo",color={0,1,0}} }
 local function draw_all()
   game.draw()
   local seated, key = seats, _G.hud.key
