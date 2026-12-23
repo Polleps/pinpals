@@ -23,11 +23,11 @@ function M.color(seat,fallback)
     return hosted(p) and p.color or fallback
 end
 
--- The player's own button, or the key named in the standalone controls.
+-- The player's own key, the button on a pad, or the standalone controls.
 function M.key(seat,button,standalone)
     local p = players.by_couch()[seat]
     if not hosted(p) or p.bot then return standalone end
-    return hud.key(p.id,button)
+    return hud.key(p.id,button) or button
 end
 
 return M

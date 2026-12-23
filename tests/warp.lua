@@ -28,8 +28,21 @@ do
 end
 
 local keys = {{move_x=0,move_y=0,held={}}, {move_x=0,move_y=0,held={}}}
+-- Every stretch is drawn for local play and for a party on pads, where
+-- hud.key has no key to name.
+local party = { {id=1,name="Alexandria the Great",color="#ff0000"}, {id=2,name="Bo",color="#00ff00"} }
+local function draw_all()
+  game.draw()
+  local seated, key = seats, _G.hud.key
+  seats, _G.hud.key = party, function() return nil end
+  game.draw()
+  seats, _G.hud.key = seated, key
+end
 local function run(n)
-  for _=1,n do game.tick(1/120,keys) end
+  for i=1,n do
+    game.tick(1/120,keys)
+    if i==n or i%60==0 then draw_all() end
+  end
 end
 local function launch(id,x,y,vx,vy)
   env.state.ball = {id=id,x=x,y=y,vx=vx,vy=vy,z=0,inside={},slow=0}
