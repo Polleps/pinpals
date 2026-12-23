@@ -88,7 +88,14 @@ end
 
 local function step()
     local s = state.match
-    for _, cmd in ipairs(rules.update(s)) do
+    local before = s.phase
+    local commands = rules.update(s)
+    -- A lost ball is the other player's turn: the next one starts there.
+    if s.phase=="drain" and before~="drain" then
+        s.active = rules.OTHER[s.active]
+        quest.handover(state)
+    end
+    for _, cmd in ipairs(commands) do
         local speed = cmd.speed or C.SERVE_SPEED*random.range(0.96,1.04)
         local angle = cmd.aim or random.range(-C.SERVE_ANGLE_VAR,C.SERVE_ANGLE_VAR)
         state.ball = physics.spawn(defs[cmd.board],cmd,angle,speed)

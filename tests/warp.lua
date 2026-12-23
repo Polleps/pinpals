@@ -240,6 +240,31 @@ end
 local lostA, lostB = check_landings("a"), check_landings("b")
 assert(lostA==0 and lostB==0, "a pass fell straight through the middle")
 
+-- A lost ball is the other player's turn. A rescued one stays.
+for id,other in pairs({a="b",b="a"}) do
+  for _,x in ipairs({id=="a" and 320 or 224, id=="a" and 120 or 24}) do
+    local match = start(1)
+    match.phase, match.active = "play", id
+    env.state.quest.stage, env.state.quest.unlocked = 3, 3
+    launch(id,x,936,0,300)
+    run(3)
+    assert(match.phase=="purgatory" and match.active==id)
+    run(120*2)
+    assert(match.phase=="drain" and match.active==other)
+    run(120*2)
+    assert(match.phase=="play" and match.active==other and env.state.ball.id==other)
+    assert(other=="b" or env.state.quest.area==3, "back to the clearing that matters")
+  end
+  local match = start(1)
+  match.phase, match.active = "play", id
+  launch(id,id=="a" and 320 or 224,936,0,300)
+  run(3)
+  keys[id=="a" and 2 or 1].held.east = true
+  run(1)
+  keys[id=="a" and 2 or 1].held.east = false
+  assert(match.phase=="serve" and match.active==id, "a rescue keeps the turn")
+end
+
 -- The back of a slingshot is a wall. Only the face toward the table kicks.
 do
   local physics = require("physics")

@@ -346,7 +346,7 @@ local function shrine(state)
         text(hint,mid,897,22,cream)
     end
     divider(957)
-    local message = s.transit and "STEER THE PASS" or s.phase=="drain" and "DRAIN" or
+    local message = s.transit and "STEER THE PASS" or s.phase=="drain" and Seats.label(a and 1 or 2).."   YOUR TURN" or
         (s.shot_notice_time or 0)>0 and s.shot_notice or b.mission.notice_time>0 and b.mission.notice or
         ("PASSES   "..s.stats.passes.."     SAVES   "..s.stats.rescues)
     text(message,mid,987,18,gold,284)

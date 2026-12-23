@@ -95,6 +95,13 @@ function Q.route(state,events)
     end
 end
 
+-- The ball starts again on the other table, in the clearing that matters.
+function Q.handover(state)
+    local q = state.quest
+    q.ready,q.ward,q.pending = 0,0,nil
+    if state.match.active=="a" then Q.travel(state,Q.destination(q)) end
+end
+
 function Q.event(state,ev)
     local q = state.quest
     if ev.kind=="tube" then
