@@ -1,6 +1,6 @@
 # Pinpals — Game Design Document
 
-**Status:** draft v0.1 · **Scope of this doc:** the game, not the code (see `technical-choices.md`)
+**Status:** draft v0.2 · **Scope of this doc:** the game, not the code (see `technical-choices.md`)
 
 Items marked **DECIDED** are settled. Items marked **OPEN** need a call before they block work.
 
@@ -8,7 +8,12 @@ Items marked **DECIDED** are settled. Items marked **OPEN** need a call before t
 
 ## 1. Pitch
 
-Two players. Two *different* pinball tables, physically linked by tubes. **One ball.**
+Two players on one couch share a single pinball between a mysterious **Forest** and
+an occult **Lab**. To defeat a powerful demon, they first have to summon it.
+
+Find magic in the woods, carry it through the tube and perform rituals in the Lab.
+Sometimes the ball itself is the ingredient. Set it on fire in the Forest and pass
+it to your partner to light the torches around the summoning circle.
 
 Whoever has the ball plays the flippers. Whoever doesn't reaches into their partner's
 table and starts messing with it — sliding gates open, raising walls, charging magnets —
@@ -16,6 +21,9 @@ trying to help. The moment the ball crosses a tube, the roles swap.
 
 It is a game about handing something fragile to a friend, and about the friend
 rearranging the floor beneath it while shouting about what they're doing.
+
+**The run ends in victory when the demon falls.** §11 describes the planned run.
+The playable prototype still pairs Foundry and Glasshouse in an endless rally.
 
 ## 2. Design pillars
 
@@ -36,7 +44,7 @@ rearranging the floor beneath it while shouting about what they're doing.
 | Players | 2 | 3–4 (ring topology) |
 | Balls | 1 | Multiball as an escalation |
 | Boards | 2, different, interconnected | More boards |
-| Multiplayer | Local, one screen, two inputs | Online (see §11) |
+| Multiplayer | Local, one screen, two inputs | Local co-op remains the focus |
 
 Starting at one ball is deliberate: it keeps the role-swap clean, and it *preserves
 multiball as an escalation* we can spend later. If balls-per-player were the baseline we'd
@@ -50,7 +58,7 @@ have burned pinball's best card on the tutorial.
         ▼                                                           │
   Player A: FLIPPER                                       Player B: FLIPPER
   - owns board A's flippers                               - owns board B's flippers
-  - scores, chases modes                                  - scores, chases modes
+  - explores the Forest, gathers magic                    - performs rituals in the Lab
   - decides when and where to pass                        - decides when and where to pass
         +                                                           +
   Player B: OPERATOR                                      Player A: OPERATOR
@@ -74,19 +82,17 @@ a defined entry point on the other.
 - **The pass carries state.** A clean ramp shot arrives controllable; a desperate flail
   arrives fast. A bad pass is a real thing you can do to your friend.
 
-  **As built (2026-09-06), only the SPEED survives, not the direction or the spin.** The
-  tube carries a scalar, and the receiving board launches the ball along its own entry
-  vector at that speed. That is deliberate for direction — an arrival that kept its
-  original heading could emerge travelling into a wall — but it does mean a pass is
-  currently one number, and "arrives high and controllable" versus "fast and low" is
-  only the fast/slow half of that sentence. Spin is not transferred at all. If the pass
-  should carry more, this is the place it would go in.
-- **Transit is visible and takes time.** ~700–900ms, animated along the tube where both
-  players can see it. This is the telegraph, the breath between phases, and (later) the
-  network latency budget. See `technical-choices.md` §6.
-- **Passing must be tempting, not compulsory.** Some scoring lines reward staying home and
-  grinding your own board. If progress *requires* a pass every cycle, the tube stops being
-  a decision and becomes a corridor.
+  **As built.** The tube carries speed. During transit the sender uses the flipper
+  controls to aim the launch relative to the receiving board’s entry direction.
+  The original heading and spin are discarded.
+
+  **Planned.** A pass can also carry magic or cargo (§11). The sender who lit the
+  ball can aim it toward the first torch and call the shot to the receiver.
+- **Transit is visible and takes time.** Tune the roughly 800 ms crossing around
+  how long players need to read the arrival, aim and swap roles.
+- **Players choose when to pass.** Completing a ritual can require a crossing.
+  Give the sender a reason to linger, such as gathering another ingredient, and
+  a reason to leave now, such as a flame that's about to go out.
 
 **OPEN:** How many tubes per board? Are any one-way? Proposal: 3 per board, all one-way,
 so the topology is a directed cycle and "can I even get back?" is a real question.
@@ -95,21 +101,17 @@ so the topology is a directed cycle and "can I even get back?" is a real questio
 
 The ball-less player acts on the *active* board. This is what makes one ball work.
 
-### 6.1 The cardinal rule **DECIDED**
+### 6.1 Local timing and readable actions **DECIDED**
 
-**Operator actions are persistent states, never instantaneous impulses.**
+Design for two people sharing a screen. Online latency no longer sets the timing
+of a save, shot or pass. This supersedes the networking assumptions in
+`technical-choices.md` §6 and earlier prototype notes.
 
-- ✅ **Good:** a gate that takes ~300ms to slide open; a wall that holds a raised position;
-  a ramp that lifts; a magnet that grabs for a forgiving ~400ms window; a spinner you
-  charge up; a post that stays extended.
-- ❌ **Bad:** anything decided at a precise contact moment — a snapping flipper, a kicker
-  fired on impact, a one-frame bumper.
-
-Two reasons. First, it makes operator play *readable* — you can see what your partner did
-and is doing, which is what allows the flipper to plan around it. Second, it's the single
-constraint that makes online play viable later, at zero cost today. A remote flipper would
-be unshippable over a network; a remote **paddle that holds a raised position** has the
-same tactical feel at ~200ms granularity and is completely lag-proof.
+Keep held actions like raising a post, opening a gate or charging a magnet.
+Precise actions are welcome too. The operator can spring a trap as a creature
+crosses it or fire a ballista between bounces. Give the flipper player enough
+information to plan around the action. Show the armed trap, the ballista’s aim
+and the path a bolt will cross before the operator fires.
 
 ### 6.2 Every operator action is a trade **DECIDED**
 
@@ -232,7 +234,23 @@ The two boards are **different, and interconnected by state**. Not mirrors.
 - The dormant board is shown as a small panel that lights up when cross-board state
   changes, so you always know what you've built up over there.
 
-**PROVISIONAL (2026-09-06):** Board identities/themes, and what each is *good at*.
+### Planned board identities
+
+| Home board | Job during the run | Prototype starting point |
+|---|---|---|
+| Forest (A) | Explore different areas, fight enemies and gather ingredients or enchanted items. | Foundry’s chaotic bumper field and workshop |
+| Lab (B) | Perform rituals, enchant the ball for return trips and contain mishaps. | Glasshouse’s precision targets, lanes and magnet |
+
+The Forest changes **where** you play. The Lab is one familiar ritual site that
+changes **as a consequence of what you do**. A completed ritual might raise a
+new ramp or build a kickback. A failed one might tear holes in the floor.
+Try keeping the lower third consistent across Forest areas so players know how
+to recover a bad bounce while learning the new upper field.
+
+### Prototype measurements
+
+The names and measurements below describe the existing layouts. The proposed
+Forest and Lab encounters in §11 still need playtesting.
 
 **Foundry is where a rally survives. Glasshouse is where it pays.**
 
@@ -312,8 +330,7 @@ The §7 hook, concretely:
 1. **Grind Foundry.** Each bumper hit charges Glasshouse's vault, up to ×10. At the
    measured 0.6 hits/s that fills in ~17 seconds.
 2. **Pass.** Past the cap, Foundry pays only its own 24 points/s — the cap is what
-   makes the pass the only way to cash, which is §5's "tempting, not compulsory"
-   resolved in the direction that keeps the tube a decision.
+   gives players a reason to pass now while leaving the timing up to them (§5).
 3. **Clear the vault.** The bank bonus is multiplied by everything Foundry built, so a
    full vault pays many times a cold one.
 4. **Which arms Foundry again** — its bumpers light for 12 hits at ×5, and those hits
@@ -327,7 +344,7 @@ would be a mechanic that silently never fires.
 
 ## 8. Failure and rescue **DECIDED**
 
-- **Shared ball pool.** Team lives, not per-player. Pinball is random enough that
+- **Shared ball pool.** The baseline gives both players one pool of lives. Pinball is random enough that
   per-player lives just manufacture blame.
 - **Purgatory rescue.** A ball that drains doesn't die immediately — it enters a brief
   purgatory, and the *partner* can rescue it back into play by hitting a save shot within a
@@ -352,8 +369,11 @@ post the operator already has.**
   question is live and has to be answered in under two seconds while being shouted at:
   *keep the rally, or keep the preparation?*
 
-Shared ball pool and team lives are **still not built** — a failed rescue simply
-re-serves, as before. That waits on session structure (§13.2).
+**As built**, a failed rescue simply re-serves. Team lives still need implementing.
+**OPEN** — How many losses should end a run? A proposed alternative is shared
+sanity. Drains, dead familiars and botched rituals could lower it, with spontaneous
+hauntings at low sanity. Decide what a rescue costs once players can carry magic,
+and which ingredients and completed ritual steps survive a drain.
 
 ## 9. Scoring
 
@@ -370,23 +390,15 @@ The multiplier lives on **passing**, not on shots. **DECIDED**
   or matching shots within a window. Shots you cannot make alone. **Not built.**
 - **Home-grind lines. BUILT, as the vault cap.** Foundry's bumpers charge Glasshouse's
   vault (§7.1) at ~0.6 hits/s to a ceiling of ×10, so staying home pays for about 17
-  seconds and then stops. That is what makes the pass the only way to cash without
-  making it compulsory — §5's temptation rule expressed as a number rather than a hope.
+  seconds and then stops. Only a pass lets the team collect the vault bonus (§5).
 
-**OPEN:** Session structure. Endless high-score run? A goal-based run with an ending?
-Roguelite meta between runs (drafting board segments)? This determines a lot of scaffolding
-and should be answered before scoring is tuned.
+**DECIDED** — Rituals advance the run and defeating the demon wins it. Score
+rewards skill along the way. **OPEN** — Use it for an end-of-run rating, let
+players spend it on preparations, or keep it as a separate record?
 
-> **That sequencing was not followed, and it is worth knowing.** The scoring above was
-> built on 2026-09-06 while this question was still open, which means it assumes an
-> endless session throughout: nothing resets, nothing ends, and `best_rally_score` is
-> the only number that behaves like a result. Deciding on team lives or a run length
-> will likely require revisiting the curve — a rally worth 5.5× more is a very
-> different proposition when you have three balls than when you have infinite ones.
->
-> It was built anyway because "it works but it isn't fun" needed answering and a score
-> was the cheapest part of that. But the doc warned about exactly this ordering, so the
-> debt is recorded rather than discovered later.
+The existing multiplier was tuned for endless play. Revisit the 5.5× example
+above once the team has a finite loss budget. Keep relay heat visually distinct
+from a magical flame so players can tell whether a ball can light a torch.
 
 ## 10. Presentation
 
@@ -401,32 +413,132 @@ All four are **built as of 2026-09-06**; the notes say how.
 - **Tube transit gets its own beat** — both boards pull back, the ball arcs between them
   leaving a wake, and rings collapse onto the entry point it is heading for. The HUD
   stays up throughout, which it did not originally: hiding it was what made the beat
-  read as dead air, since §4.5 hands the sender the destination board's devices for
-  exactly those 800ms.
+  read as dead air, since the sender can aim the launch during the crossing.
 - **Audio does the warning work.** Thirteen synthesized voices, no asset files. Incoming
   ball, operator devices arming, the purgatory window, and relay heat pitching the whole
   kit up as the rally gets hotter. The drain sound deliberately does not play when the
   ball crosses the line — the ball may still be rescued, and saying otherwise would be
   a lie told 1.9 seconds early.
 
-## 11. Designing for online, while shipping local
+## 11. The summoning run
 
-Local co-op is the target. But the following are cheap now and expensive to retrofit:
+**DECIDED** — The team works through a series of rituals, summons the demon
+and fights it together. Both boards contribute throughout. The encounters below
+are design proposals. Their order, number and exact rules are open.
 
-- The operator rule in §6.1 (persistent states, not impulses) is the whole ballgame. Keep
-  it and online is a networking problem; break it and online is a redesign.
-- Tube transit time (§5) is a real latency budget — ~750ms of slack at 100ms RTT.
-- Never assume the two players share a screen *in the simulation*. Presentation may; game
-  logic must not.
+### 11.1 How a run could unfold
 
-Note the structural consequence: because the operator inputs into the *active* board, we do
-**not** get clean one-client-owns-the-ball handoff. Both players' inputs affect one
-simulation continuously. That's exactly why §6.1 matters — it's what makes plain
-host-authoritative netcode sufficient instead of needing something exotic.
+1. **Light the circle.** Learn to bring fire from the Forest to the Lab.
+2. **Reach deeper woods.** Use a Lab enchantment to clear a path. Find a
+   creature in the newly opened area and capture it back at the ritual site.
+3. **Contain the breach.** Something reaches through before the summoning is
+   complete. Repair the Lab and finish the circle.
+4. **Defeat the demon.** Use the connections between the boards one last time.
+
+This is one possible sequence. A grimoire could show the current recipe, what
+the team has gathered and the next useful shot on either board. Later runs could
+offer a choice of recipes based on the ingredients found. If recipes or drops
+vary, always leave a reachable way to finish the summoning.
+
+### 11.2 Encounters
+
+#### Fire and torches
+
+Ignite the ball in the Forest. Pass it while burning and strike the Lab torches
+with it. Each lit torch marks progress around the circle. The sender aims the
+arrival and then operates the Lab devices while the receiver takes the shot.
+
+Try the basic handoff first. Later, the flame could fade with time or impacts,
+rain could put it out in certain areas, or a ritual could specify a lighting
+order. Make the remaining flame and next valid torch visible to both players.
+
+#### A living familiar
+
+An action in the Forest makes a creature appear in the Lab. The flipper player
+keeps the ball away from it while the operator hits a switch at the instant
+the creature crosses a trap. Ball strikes injure it and repeated hits kill it.
+Show its health and the trap’s capture zone.
+
+One variation lets a risky hit herd it toward the trap. A live familiar could
+guard an outlane. If it dies, its bones could power a weaker ritual or trigger
+a mishap, giving the team a way forward.
+
+#### Exploring the Forest
+
+Different areas have their own ingredients, routes and dangers. Show the next
+blocked path and what would open it. Clearing an area can reveal a new ritual
+step, a deeper clearing or an item to bring home. Keep cleared paths visible
+when the ball returns from the Lab.
+
+#### Hunting with an enchanted ball
+
+The Lab empowers the ball against enemies in the Forest. Pass it back, strike
+the enemies and clear the whole group to unlock the next area or ritual step.
+For example, silver could hurt undead creatures. A ghost ball could pass through
+veil walls to reach a hidden path. Give each form a distinct appearance that
+survives the crossing.
+
+#### Holding the line
+
+Some monsters shrug off ball strikes and slam the ball back down the board.
+If they drive it past the defenders, the team falls back to the previous
+Forest area. The flipper player fights to hold ground while the operator aims
+and fires a mounted turret or ballista to kill the attackers.
+
+An optional twist lets bolts knock the ball off course too. Try it only if
+players can read the line of fire and call out “firing left!” in time.
+
+#### A ritual goes wrong
+
+Holes open across the Lab floor and tentacles reach through. Shoot the
+tentacles to seal the holes and repair the ritual. This could be a story
+beat every team sees, or a consequence of a mistake such as losing the
+familiar or lighting torches out of order.
+
+A hole could act as a temporary drain, or a tentacle could seize the ball
+until the operator frees it. Show which danger each hole presents. Decide
+how much of the interrupted ritual the team keeps after sealing the breach.
+
+### 11.3 The summoning and the fight
+
+Each ritual brings the demon closer. Eyes open in the Lab, candles gutter
+and walls begin to move by themselves. One possible final ritual has players
+shoot lanes at the points of a pentagram and trace its lines with orbit shots.
+The completed sigil opens the circle.
+
+**Proposed fight.** The demon’s body rises in the Lab while its hands tear
+through the Forest. Hit a hand to expose a weak point in the Lab, then pass
+to strike it. The operator can raise a shield against a telegraphed attack
+or open a route to the weak point. Both boards show the same health bar.
+At zero health the demon falls and the team wins.
+
+A simpler variant has the wounded demon flee through the tube. Chase it
+across the boards while it blocks lanes, moves walls or briefly freezes a
+flipper. A later multiball finale could show both boards side by side with
+both players flipping at once. That temporarily removes the operator role
+and sits outside v1.
+
+### 11.4 Other ideas to revisit
+
+- **Cargo.** Carry a cooling ember, deliver shards or protect a fragile glass
+  ball that shatters on a fast arrival. Let players see the risk before passing.
+- **Living boards.** Seedlings grow into bumpers or harvestable targets and can
+  overgrow lanes. A furnace could overheat until the team vents it by passing.
+  Moon phases could change which ingredients appear or when the circle opens.
+  Avoid making players wait through a phase with nothing useful to shoot.
+- **New tools.** Rituals could unlock a magnet, gate or kickback during the run.
+  A bestiary of captured creatures could persist between runs after v1.
+- **Bonus stages and upper floors.** Between rituals one player could flip while
+  the other steers a moving goal. An upper playfield could drop a drained ball
+  back to the floor below, like losing ground in the Forest.
+
+The original references were *Sonic Spinball* for objectives opening a boss,
+*Pokémon Pinball* for catching creatures, travel and ball upgrades, and
+*Kirby’s Pinball Land* for stacked playfields and recoverable falls.
 
 ## 12. Non-goals for v1
 
-- Online play (architected for, not built)
+- Online play and network timing requirements
 - More than 2 players
 - Multiball
 - Roguelite / meta progression
@@ -435,14 +547,33 @@ host-authoritative netcode sufficient instead of needing something exotic.
 
 ## 13. Open questions, consolidated
 
-1. ~~Board identities — what is each board *for*?~~ **PROVISIONAL, see §7**
-2. Session structure — endless, goal-based, or run-based? (blocks scoring)
+1. **Settled** — Forest and Lab (§7). Which areas and layout changes come first?
+2. **Settled** — A run ends with the demon fight (§11). How many rituals, how long
+   should a run take, and what ends a failed attempt (§8)?
 3. Tube count and directionality
 4. Operator resource model — cooldowns only, or a meter?
 5. ~~Rescue window mechanics~~ **PROVISIONAL, see §8**
 6. Does nudge/tilt exist, and is it an operator power?
+7. Which failures cause a breach and which simply cost an ingredient?
+8. What does score buy or measure in a completed run (§9)?
 
-## 14. First prototype
+## 14. Prototypes
+
+### Next playable ritual — proposed
+
+Start with fire and torches on the existing two boards. Give the Forest a
+clearly marked ignition shot and the Lab a small set of torch targets.
+Show the flame through transit and lit torches on the dormant panel. For
+the first test, let torches stay lit across passes and drains, allow any
+order and leave the flame untimed. Completing the set should visibly finish
+the ritual.
+
+Check whether both players can tell who needs to do what next, whether the
+sender’s aim matters, and whether the operator can help after arrival.
+Measure ignition, successful deliveries, passes per completion and completion
+time over multiple seeds. Playtest with a pair before adding time pressure.
+
+### Original rally prototype
 
 Build the smallest thing that answers *"does the rally feel good?"*:
 
