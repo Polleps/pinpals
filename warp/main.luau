@@ -19,7 +19,15 @@ local VERSION = 2
 -- Time to enjoy the dawn before the party returns to the lobby.
 local VICTORY_TICKS = 12*120
 local flips = {"flip_left","flip_right"}
-local devices = {[3]="operator_gate",[4]="operator_paddle"}
+
+-- The post on this table: raised for one bounce, then it winds up again.
+local function raise(s,id)
+    local post = s.boards[id].devices.post
+    if s.active~=id or s.phase~="play" and s.phase~="purgatory" then return end
+    if s.boards[id].landing or s.time<(post.ready or 0) then return end
+    post.upUntil,post.ready = s.time+physics.POST_UP,s.time+physics.POST_WAIT
+    sound.play("veil",{pitch=1.8})
+end
 
 local function init()
     state.version = VERSION
@@ -93,7 +101,9 @@ local function inputStep(inputs)
             state.held[i][j] = down
             if down ~= (state.previous[i][j]==true) then
                 state.previous[i][j] = down
-                if down and quest.input(state,i,j) then sound.play("veil",{pitch=1.35}) end
+                local used = down and quest.input(state,i,j)
+                if used then sound.play("veil",{pitch=1.35})
+                elseif down and j==4 then raise(s,theirs) end
                 if flips[j] then
                     if s.active==mine then rules.apply_intent(s,{player=i,action=flips[j],pressed=down}) end
                     if down then sound.play("strike") end
@@ -105,9 +115,10 @@ local function inputStep(inputs)
         end
         -- A button always does the same, wherever the ball is.
         own.flippers.left, own.flippers.right = held[1]==true, held[2]==true
-        for j,action in pairs(devices) do
-            other.devices[other.device_for[action]].commanded = held[j]==true
-        end
+        other.devices[other.device_for.operator_gate].commanded = held[3]==true
+        local post = other.devices.post
+        post.pressed = held[4]==true
+        post.commanded = s.time<(post.upUntil or 0)
         state.aim[i] = state.aim[i]+(math.max(-1,math.min(1,aim))-state.aim[i])*0.25
         if s.transit and s.transit.from==mine then s.transit.aim = -state.aim[i]*C.TRANSIT_AIM_LIMIT end
     end
@@ -135,7 +146,15 @@ local function step()
         physics.animate(s.boards[id],def(id))
     end
     if s.phase=="drain" then state.fire=false end
-    if s.rescue then sound.play("veil",{pitch=1.5}) end
+    if s.rescue then
+        -- The post throws the falling ball straight back into play.
+        local up = def(s.active).devices[1].up
+        s.phase = "play"
+        state.ball = {id=s.active,x=up.x,y=up.y-20,vx=random.range(-160,160),vy=-physics.POST_KICK,
+            inside={},slow=0,z=0}
+        s.boards[s.active].devices.post.upUntil = 0
+        sound.play("bell",{pitch=1.5})
+    end
     if state.quest.travel then
         if quest.journey(state,C.FIXED_DT) then sound.play("bell",{pitch=1.4}) end
         return
@@ -152,6 +171,10 @@ local function step()
             sound.play("veil",{pitch=0.8})
             return
         end
+        if ev.kind=="post" then
+            s.boards[b.id].devices.post.upUntil = s.time+0.12
+            sound.play("bell",{pitch=1.5})
+        end
         if ev.kind=="landing" then sound.play("strike",{pitch=0.6}) end
         if quest.event(state,ev) then sound.play("veil") end
     end
@@ -164,7 +187,11 @@ local function step()
         else sound.play("bell",{pitch=0.68+0.12*(s.stats.score%7)}) end
     end
     if s.phase~="play" then
-        if s.phase=="purgatory" then sound.play("strike",{pitch=0.36}) end
+        if s.phase=="purgatory" then
+            sound.play("strike",{pitch=0.36})
+            -- No wait for a save that can't come.
+            if s.time<(s.boards[s.active].devices.post.ready or 0) then s.timer = 0 end
+        end
         state.ball, state.trail = nil, {}
     end
 end
@@ -199,7 +226,7 @@ return {
         {"RB","Your right flipper"},
         {"move","Aim your pass"},
         {"A","Partner's gate, magnet and shield breaker"},
-        {"B","Partner's centre post"},
+        {"B","Partner's centre post: one bounce, then 30 seconds to wind up"},
         {"X","Partner's side guard"},
     },
 }

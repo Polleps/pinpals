@@ -7,6 +7,9 @@ local circuit = require("shared/circuit")
 local rules = require("shared/state")
 -- Rounded tips occupy extra room. Keep a full drain between the resting bats.
 local M = { batLength = 57 }
+-- The centre post is one strong save: up for a moment, one hard bounce, and
+-- then a long wait.
+M.POST_UP, M.POST_WAIT, M.POST_KICK = 1.4, 30, 980
 local dt, radius = C.FIXED_DT, C.BALL_RADIUS
 local sqrt, min, max = math.sqrt, math.min, math.max
 
@@ -77,6 +80,7 @@ local function contact(b, x,y, u,v, width, bounce, kind, index, spin, lift)
         if kind == "bumper" then kick = max(kick, approach+610) end
         if kind == "sling" then kick = max(kick, approach+460) end
         if kind == "guard" then kick = max(kick, approach+880) end
+        if kind == "post" then kick = max(kick, approach+M.POST_KICK) end
     end
     b.vx, b.vy = b.vx+nx*kick, b.vy+ny*kick
     if spin and spin~=0 and b.vy < -150 then b.struck,b.played=true,true end
@@ -104,7 +108,8 @@ function M.animate(board, def)
         local live = rules.device_live(dev) and circuit.powered(board,d) or (d.id=="post" and board.landing)
         local old = dev.p or 0
         -- A gate without charge still rattles, so its button always answers.
-        local goal = live and 1 or d.kind=="gate" and dev.commanded and 0.2 or 0
+        -- So does a post that is still winding up.
+        local goal = live and 1 or (d.kind=="gate" and dev.commanded or dev.pressed) and 0.2 or 0
         dev.p = approach(old, goal, dt/d.travel)
         if d.kind == "paddle" then
             dev.y = d.down.y+(d.up.y-d.down.y)*dev.p
@@ -137,7 +142,8 @@ local function furniture(b, def, board)
         end
     end
     local post = board.devices.post
-    bar(b,def.devices[1],def.devices[1].up.x,post.y,nil,nil,post.lift)
+    local spring = post.commanded and b.y<post.y-4
+    bar(b,def.devices[1],def.devices[1].up.x,post.y,spring and "post" or nil,nil,post.lift)
     local gate = board.devices.gate
     if gate then
         local g = def.devices[2]

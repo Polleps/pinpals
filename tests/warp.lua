@@ -117,7 +117,7 @@ run(1)
 assert(s.phase=="purgatory")
 keys[1].held.east = true
 run(1)
-assert(s.stats.rescues==1 and s.phase=="serve")
+assert(s.stats.rescues==1 and s.phase=="play" and env.state.ball.vy<-900)
 keys[1].held.east = false
 
 -- Continue from the actual torch clear above, including the rescue.
@@ -267,7 +267,52 @@ for id,other in pairs({a="b",b="a"}) do
   keys[id=="a" and 2 or 1].held.east = true
   run(1)
   keys[id=="a" and 2 or 1].held.east = false
-  assert(match.phase=="serve" and match.active==id, "a rescue keeps the turn")
+  assert(match.phase=="play" and match.active==id and env.state.ball.vy<-900, "a rescue keeps the turn")
+  -- That was the one save: the next ball goes at once.
+  launch(id,id=="a" and 320 or 224,936,0,300)
+  run(5)
+  assert(match.phase=="drain", "a spent post can't save")
+end
+
+-- The post bounces one ball hard, then stays down for half a minute.
+for id,cx in pairs({a=320,b=224}) do
+  local match = start(1)
+  local key = keys[id=="a" and 2 or 1].held
+  match.phase, match.active = "play", id
+  launch(id,cx+4,700,0,300)
+  key.east = true
+  local top = 999
+  for _=1,120 do
+    run(1)
+    if not env.state.ball then break end
+    top = math.min(top,env.state.ball.y)
+  end
+  key.east = false
+  print("post on "..id.." throws the ball up to y "..math.floor(top))
+  assert(match.phase=="play" and top<560, "the post must bounce")
+  local post = match.boards[id].devices.post
+  match.phase = "play"
+  launch(id,cx,300,0,0)
+  run(1)
+  key.east = true
+  run(1)
+  assert(not post.commanded, "holding or tapping again does not raise it")
+  key.east = false
+  post.ready = match.time
+  run(1)
+  key.east = true
+  run(1)
+  assert(post.commanded)
+  key.east = false
+  -- On the table without the ball the button only rattles it.
+  match = start(1)
+  match.phase, match.active = "play", id=="a" and "b" or "a"
+  launch(match.active,300,300,0,0)
+  key.east = true
+  run(20)
+  key.east = false
+  post = match.boards[id].devices.post
+  assert(not post.commanded and post.p>0.1 and not post.ready)
 end
 
 -- A hot reload over a run from before the tables were split starts afresh.

@@ -22,11 +22,13 @@ the table: rings close in on it and an arrow points at it.
 | LB, RB | The flippers on your own table | A / D | ← / → |
 | Left stick | Aim your pass; the needle on your portal shows where | A / D | ← / → |
 | A | Your partner's gate or magnet, and break a shield | W | ↑ |
-| B | Your partner's centre post, also for a rescue | S | ↓ |
+| B | Your partner's centre post, also for a rescue: one bounce, then 30 s to wind up | S | ↓ |
 | X | Move your partner's outlane guard to the other side | R | F |
 
-Press Start or Escape for Warp's menu. The operator can rescue a drain by
-raising the post during the countdown. Release it first if already held.
+Press Start or Escape for Warp's menu. The centre post
+stands for 1.4 seconds, throws the ball back up once and then needs 30 seconds.
+The ring around its button shows how far it is. If it is ready when a ball
+drains, the operator can still raise it during the countdown.
 After a pass the
 centre post stands up by itself until the receiver's flipper hits the ball.
 A ball that is lost starts again on the other table: the other player's turn.

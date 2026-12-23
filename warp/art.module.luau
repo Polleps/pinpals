@@ -166,9 +166,9 @@ local function door(d,open,t)
 end
 
 -- Whose thumb is on it: the button next to the thing it moves.
-local function button(seat,j,name,x,y,state)
+local function button(seat,j,name,x,y,state,spent)
     local id = Seats.human(seat)
-    if id then I.button(id,name,x,y,27,state.held[seat][j]) end
+    if id then I.button(id,name,x,y,27,state.held[seat][j],spent and 0.25) end
 end
 
 local function mechanisms(def,b,t,c,q,area,state)
@@ -210,8 +210,24 @@ local function mechanisms(def,b,t,c,q,area,state)
         end
     end
     local post = b.devices.post
-    if post.p>0 then box(def.size.w/2-26,post.y-6,52,12,theirs,5) end
-    button(op,4,"B",def.size.w/2,post.p>0 and post.y+24 or 940,state)
+    local px = def.size.w/2
+    if post.p>0 then
+        -- A spring under a cap.
+        for i=0,3 do line(px-12,post.y+10+i*9,px+12,post.y+15+i*9,4,i%2==0 and cream or gold) end
+        box(px-29,post.y-9,58,18,ink,8)
+        box(px-26,post.y-6,52,12,theirs,5)
+    end
+    -- The ring around its button is how far the spring has wound up again.
+    local wound = math.max(0,math.min(1,1-((post.ready or 0)-t)/physics.POST_WAIT))
+    local by = post.p>0.5 and post.y+24 or 940
+    for i=0,23 do
+        local u,v = i*math.pi/12,(i+1)*math.pi/12
+        local lit = (i+0.5)/24<=wound
+        line(px+20*math.sin(u),by-20*math.cos(u),px+20*math.sin(v),by-20*math.cos(v),lit and 4 or 3,
+            lit and (wound==1 and theirs or gold) or "#3b3f52")
+    end
+    if wound==1 then I.halo(px,by,34,theirs) end
+    button(op,4,"B",px,by,state,wound<1)
     local d = def.devices[2]
     if b.devices.gate then
         local a = b.devices.gate.angle
