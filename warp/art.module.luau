@@ -74,6 +74,9 @@ local function beacon(p,t,state)
     local x,y,r = p.x,p.y,p.r
     if p.up then
         box(x-r-22,-34,r*2+44,68,beat>0.5 and "#fff2a866" or "#fff2a833",14)
+    elseif p.foe then
+        -- Foes already glow and there are many: only an arrow and a rim.
+        I.ring(x,y,r+2*beat,3,"#fffbe0",16)
     else
         I.halo(x,y,r*1.9,"#fff2a8")
         I.ring(x,y,r+3+3*beat,5,"#fffbe0",20)
@@ -82,6 +85,11 @@ local function beacon(p,t,state)
     end
     local d = p.up and -1 or 1
     local tip = p.up and 62+10*beat or y-r-10-10*beat
+    if p.foe then
+        poly({0,3,13,-13,-13,-13},ink,x,tip+4)
+        poly({0,0,9,-11,-9,-11},"#fffbe0",x,tip+4)
+        return
+    end
     poly({0,4,25,-24,11,-24,11,-46,-11,-46,-11,-24,-25,-24},ink,x,tip,1,d)
     poly({0,-3,16,-20,6,-20,6,-41,-6,-41,-6,-20,-16,-20},"#fffbe0",x,tip,1,d)
     local b = p.button
@@ -323,10 +331,6 @@ local function world(def,state,area,shift,spots)
     for _,p in ipairs(spots) do
         if p.id==id and not p.up then beacon(p,t,state) end
     end
-    if q.grab and not forest then
-        local ballState=state.ball
-        I.ring(ballState.x,ballState.y,24,7,rose,12)
-    end
     local f = state.flash
     if f and f.id==id and t-f.time<0.6 then
         local age = t-f.time
@@ -398,7 +402,10 @@ local function shrine(state,goal)
         text("The king has fallen",mid,642,22,mint)
         goal=Seats.label(1).."   "..goal
     else
-        for i=1,Q.health(q) do dot(mid+30*(i-(Q.health(q)+1)/2),655,8,i<=q.hp and rose or "#573344") end
+        Q.foes(q,"b",s.time)
+        for i,foe in ipairs(q.foes) do
+            dot(mid+30*(i-(#q.foes+1)/2),655,4+2*foe.max,foe.hp>0 and rose or "#573344")
+        end
     end
     text(goal,mid,687,23,cream)
     divider(747)
@@ -408,10 +415,6 @@ local function shrine(state,goal)
         text("RUN COMPLETE",mid,783,27,gold)
         text(math.floor(s.time/60).." min   "..math.floor(s.time%60).." sec",mid,835,25,cream)
         text(s.stats.passes.." passes",mid,883,23,mint)
-    elseif q.grab then
-        text(Seats.label(1).."   BREAK FREE",mid,793,29,rose)
-        text("Tap "..Seats.key(1,"B","S / B").." now",mid,845,23,cream)
-        box(mid-116,901,232*(q.grab-s.time)/1.6,7,rose)
     elseif s.phase=="purgatory" then
         text(op.."   RESCUE",mid,793,29,rose)
         text("Raise the post now",mid,845,23,cream)

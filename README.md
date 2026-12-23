@@ -21,7 +21,7 @@ the table: rings close in on it and an arrow points at it.
 |---|---|---|---|
 | LB, RB | The flippers on your own table | A / D | ← / → |
 | Left stick | Aim your pass; the needle on your portal shows where | A / D | ← / → |
-| A | Break a monster's shield, and open the Forest's gate for your partner | W | ↑ |
+| A | P2: open the gate of the Forest's ramp | W | ↑ |
 | B | Your partner's centre post, also for a rescue: one bounce, then 30 s to wind up | S | ↓ |
 | X | Move your partner's outlane guard to the other side | R | F |
 
@@ -37,27 +37,24 @@ A rescue spends the stored bank bonuses. The green outlane guard needs
 
 ## The summoning run
 
-The operator taps the device button just before the flipper shoots. A green
-ring gives you 2.2 seconds to hit the monster with a rising flipper shot.
-One hit spends the opening and earns 500 points. Wait for the recharge and
-tap again. Holding the button still operates the gate.
+Foes come in groups. They have no shield: every hit hurts, from any side, and
+they always throw the ball off. The dots under a foe are the hits it still
+takes, one to three. A kill earns 500 points. Clear them all to finish the
+ritual.
 
 1. **Light the circle.** Hit an Emberwood campfire and pass the burning ball
    to the Lab. Hit all three wicks beside the portal. Lit wicks survive a
    drain, but a lost ball needs another flame.
-2. **Hunt the fen wraith.** Pass back. A door is open in the roof of
+2. **Hunt the fen wraiths.** Pass back. A door is open in the roof of
    Emberwood. Shoot the ball into its light and the view climbs along to
-   Moonfen. Watch the current push the ball sideways. P2 taps ↑ to break
-   the shield while P1 flips.
-3. **Face the thorn widow.** The wraith's death opens Moonfen's door to
-   Thorn Hollow. The widow knocks blocked shots toward the sides.
-4. **Seal the breach.** Pass to the Lab. P1 now breaks shields with W.
-   If a tentacle catches the ball, tap S (pad B) within 1.6 seconds to
-   release it before the tentacle throws it down.
-5. **Defeat the Hollow King.** Strike the claw in Thorn Hollow to expose
-   the King. Pass to the Lab and hit him. Repeat for three wounds. Look
-   for extra PASS marks on thorn pods and wicks. A flipper shot into one
-   of these sends the ball directly to the next fight.
+   Moonfen. Four wraiths circle there. Watch the current push the ball.
+3. **Face the thorn widow.** The last wraith's death opens Moonfen's door to
+   Thorn Hollow. The widow has four small spiders around her.
+4. **Seal the breach.** Pass to the Lab and clear the four tentacles.
+5. **Defeat the Hollow King.** He stands in the Lab with two tentacles, and his
+   three claws hold Thorn Hollow. Clear both tables, in any order. Once a
+   table is clear, a flipper shot into a thorn pod or wick marked PASS also
+   sends the ball across.
 
 Drains preserve ritual progress and enemy damage. Each ritual primes a
 jackpot. After victory, P1 releases both flippers and presses them together

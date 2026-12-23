@@ -134,21 +134,21 @@ local function check_quest()
     assert(s.phase=="play" and s.active~=id)
   end
 
-  local function attack(ward)
-    s.time = s.time+4
-    local id = s.active
-    local kind,x,y = quest.enemy(q,id,s.time)
-    assert(kind)
-    launch(id,x,y,0,-600)
-    state.ball.struck = true
-    if ward then
-      keys[1].held.up = id=="a"
-      keys[1].move_y = id=="b" and 1 or 0
+  -- Beat everyone on this table. Each hit has to throw the ball off.
+  local function clear(id,hits)
+    local stage,count = q.stage,0
+    while q.stage==stage and #quest.foes(q,id,s.time)>0 do
+      s.time = s.time+1
+      local f = quest.foes(q,id,s.time)[1]
+      launch(id,f.x+4,f.y+f.r+4,0,-600)
+      local hp = f.foe.hp
+      run(1)
+      assert(f.foe.hp==hp-1, "one touch, one hit")
+      assert(q.stage~=stage or state.ball.vy>300, "a foe throws the ball off")
+      count = count+1
+      assert(count<30)
     end
-    run(1)
-    keys[1].held.up,keys[1].move_y = false,0
-    run(1)
-    assert(q.hit and q.hit.blocked==not ward and s.time-q.hit.time<0.1)
+    assert(count==hits, id.." took "..count.." hits")
   end
 
   run(140)
@@ -171,36 +171,24 @@ local function check_quest()
   assert(q.area==1, "a pass goes back to the table you left")
   climb(2)
   assert(not quest.doorOpen(q))
-  attack(false)
-  assert(q.hp==2 and state.ball.vy>0)
-  attack(true)
-  attack(true)
-  assert(q.stage==3 and q.area==2)
+  assert(#quest.foes(q,"a",s.time)==4)
+  clear("a",6)
+  assert(q.stage==3 and q.area==2 and #quest.foes(q,"a",s.time)==0)
   climb(3)
-  for _=1,3 do attack(true) end
+  assert(#quest.foes(q,"a",s.time)==5)
+  clear("a",7)
   assert(q.stage==4)
   launch("a",150,220,0,-600)
   state.ball.struck=true
   run(1)
   assert(s.phase=="transit" and q.launch)
   run(99)
-  attack(false)
-  assert(q.grab)
-  keys[1].move_y=-1
-  run(1)
-  keys[1].move_y=0
-  run(1)
-  assert(not q.grab and state.ball.vy<0)
-  for _=1,3 do attack(true) end
-  assert(q.stage==5)
-  for i=1,3 do
-    assert(not q.open and not quest.input(state,1,3))
-    pass("b")
-    attack(true)
-    assert(q.open and q.hp==4-i)
-    pass("a")
-    attack(true)
-  end
+  clear("b",6)
+  assert(q.stage==5 and not quest.shortcut(q,"b"))
+  clear("b",5)
+  assert(q.stage==5 and quest.shortcut(q,"b"), "the claws are still there")
+  pass("b")
+  clear("a",6)
   assert(q.stage==6 and state.rituals==5)
   local time=s.time
   run(10)
@@ -315,6 +303,41 @@ for id,cx in pairs({a=320,b=224}) do
   assert(not post.commanded and post.p>0.1 and not post.ready)
 end
 
+-- No ball gets through a foe, however fast, and no foe walks through a ball.
+do
+  local physics = require("physics")
+  for stage=2,5 do
+    for _,id in ipairs({"a","b"}) do
+      local m = start(stage)
+      local q = env.state.quest
+      q.stage,q.foes,q.area = stage,nil,math.min(3,stage)
+      local def = id=="a" and areas[q.area] or require("shared/board_b")
+      for n=1,40 do
+        m.time = m.time+0.7
+        local list = quest.foes(q,id,m.time)
+        for i,f in ipairs(list) do
+          for j=i+1,#list do
+            local g = list[j]
+            assert((f.x-g.x)^2+(f.y-g.y)^2>(f.r+g.r)^2, f.foe.kind.." walks into "..g.foe.kind)
+          end
+          assert(f.x-f.r>20 and f.x+f.r<def.size.w-20)
+          local angle = n*0.9
+          launch(id,f.x+(f.r+30)*math.cos(angle),f.y+(f.r+30)*math.sin(angle),
+            -2100*math.cos(angle),-2100*math.sin(angle))
+          local b = env.state.ball
+          for step=1,40 do
+            local now = quest.foes(q,id,m.time+step*0.004)
+            physics.step(b,def,m.boards[id],false,now)
+            for _,g in ipairs(now) do
+              assert((b.x-g.x)^2+(b.y-g.y)^2>(g.r-2)^2, "the ball is inside a "..g.foe.kind)
+            end
+          end
+        end
+      end
+    end
+  end
+end
+
 -- A run that still has a magnet in it from before a hot reload plays on.
 do
   local m = start(1)
@@ -342,8 +365,8 @@ end
 do
   local m = start(1)
   local st,q = env.state,env.state.quest
-  local function goal(stage,area,id,open)
-    q.stage,q.area,q.open,m.active,m.phase = stage,area,open or false,id,"play"
+  local function goal(stage,area,id)
+    q.stage,q.area,q.foes,m.active,m.phase = stage,area,nil,id,"play"
     local text,spots = quest.goal(st,{a=areas[area],b=require("shared/board_b")})
     for _,p in ipairs(spots) do assert(p.id==id and p.x and p.y and p.r) end
     draw_all()
@@ -361,18 +384,12 @@ do
   text,spots = goal(2,1,"a")
   assert(spots[1].up and spots[1].x==areas[1].door.x)
   text,spots = goal(2,2,"a")
-  assert(text=="Break its shield" and spots[1].button[1]==2)
-  q.ward = m.time+2
-  text,spots = goal(2,2,"a")
-  assert(text=="Flip into the monster" and not spots[1].button)
-  q.ward = 0
+  assert(text=="Hit all 4" and #spots==4)
   for stage=1,5 do
     for area=1,3 do
       for _,id in ipairs({"a","b"}) do
-        for _,open in ipairs({false,true}) do
-          text,spots = goal(stage,area,id,open)
-          assert(#spots>0 and #text>0, "a goal without a place")
-        end
+        text,spots = goal(stage,area,id)
+        assert(#spots>0 and #text>0, "a goal without a place")
       end
     end
   end

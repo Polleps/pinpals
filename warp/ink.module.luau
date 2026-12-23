@@ -11,6 +11,13 @@ function M.fit()
     M.origin(0,0)
     hud.box(0,0,w,h,"#090916")
 end
+-- Draw something at a size of its own: `fn` works around (0,0).
+function M.scaled(x,y,size,fn,...)
+    local a,b,c = k,ox,oy
+    ox,oy,k = ox+x*k,oy+y*k,k*size
+    fn(0,0,...)
+    k,ox,oy = a,b,c
+end
 function M.box(x,y,w,h,c,r)
     hud.box(ox+x*k,oy+y*k,w*k,h*k,c,(r or 0)*k)
 end

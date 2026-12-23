@@ -10,6 +10,7 @@ local M = { batLength = 57 }
 -- The centre post is one strong save: up for a moment, one hard bounce, and
 -- then a long wait.
 M.POST_UP, M.POST_WAIT, M.POST_KICK = 1.4, 30, 980
+M.FOE_KICK = 480
 local dt, radius = C.FIXED_DT, C.BALL_RADIUS
 local sqrt, min, max = math.sqrt, math.min, math.max
 
@@ -162,6 +163,25 @@ function M.door(b, door)
     return b.y < 14+radius+4 and math.abs(dx) < door.w/2
 end
 
+-- A foe is solid from every side and always throws the ball off.
+local function foes(b, list)
+    for i, f in ipairs(list) do
+        local nx, ny = b.x-f.x, b.y-f.y
+        local dist = sqrt(nx*nx+ny*ny)
+        if dist < f.r+radius then
+            if dist < 0.001 then nx, ny, dist = 0, -1, 1 end
+            nx, ny = nx/dist, ny/dist
+            b.x, b.y = f.x+nx*(f.r+radius), f.y+ny*(f.r+radius)
+            local along = b.vx*nx+b.vy*ny
+            local away = max(M.FOE_KICK,-along*0.8)
+            if along < away then
+                b.vx, b.vy = b.vx+nx*(away-along), b.vy+ny*(away-along)
+            end
+            event(b,"foe",i)
+        end
+    end
+end
+
 local function sensors(b, specs, kind)
     for i, p in ipairs(specs) do
         local key = kind..i
@@ -199,7 +219,7 @@ local function ride(b, r)
     end
 end
 
-function M.step(b, def, board, doorOpen)
+function M.step(b, def, board, doorOpen, enemies)
     b.events = {}
     local r = def.ramps[1]
     if b.distance then ride(b,r) return b.events end
@@ -221,6 +241,7 @@ function M.step(b, def, board, doorOpen)
         event(b,"door")
         return b.events
     end
+    if enemies then foes(b,enemies) end
     furniture(b,def,board)
     landing(b,def,board)
     sensors(b,def.rollovers,"rollover")

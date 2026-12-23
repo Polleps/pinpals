@@ -57,13 +57,9 @@ local function bot(seat)
     end
     if s.phase=="purgatory" then return {false,false,false,s.timer<1.1} end
     if not b then return {} end
-    if state.quest.grab then return {false,false,false,true} end
     local outside = math.abs(b.x-centre)>184 and b.y>510 and b.y<680
     local swap = outside and (board.guard=="left") ~= (b.x<centre)
     local gate = s.active=="a"
-    if quest.enemy(state.quest,s.active,s.time) then
-        gate = b.y>685 and b.vy>0 and s.time>=state.quest.ready
-    end
     return {false,false,gate,b.y>735 and math.abs(b.x-centre)<38 and b.vy>0,swap}
 end
 
@@ -103,9 +99,7 @@ local function inputStep(inputs)
             state.held[i][j] = down
             if down ~= (state.previous[i][j]==true) then
                 state.previous[i][j] = down
-                local used = down and quest.input(state,i,j)
-                if used then sound.play("veil",{pitch=1.35})
-                elseif down and j==4 then raise(s,theirs) end
+                if down and j==4 then raise(s,theirs) end
                 if flips[j] then
                     if s.active==mine then rules.apply_intent(s,{player=i,action=flips[j],pressed=down}) end
                     if down then sound.play("strike") end
@@ -133,7 +127,6 @@ local function step()
     -- A lost ball is the other player's turn: the next one starts there.
     if s.phase=="drain" and before~="drain" then
         s.active = rules.OTHER[s.active]
-        quest.handover(state)
     end
     for _, cmd in ipairs(commands) do
         local speed = cmd.speed or C.SERVE_SPEED*random.range(0.96,1.04)
@@ -162,9 +155,11 @@ local function step()
         return
     end
     local b = state.ball
-    if not b or quest.captive(state) then return end
+    if not b then return end
     state.quest.launch=nil
-    local events = physics.step(b,def(b.id),s.boards[b.id],b.id=="a" and quest.doorOpen(state.quest))
+    quest.drift(state)
+    local enemies = quest.foes(state.quest,b.id,s.time)
+    local events = physics.step(b,def(b.id),s.boards[b.id],b.id=="a" and quest.doorOpen(state.quest),enemies)
     quest.route(state,events)
     rules.consume(s,events)
     for _, ev in ipairs(events) do
@@ -173,6 +168,11 @@ local function step()
             sound.play("veil",{pitch=0.8})
             return
         end
+        if ev.kind=="foe" then
+            local result = quest.strike(state,enemies[ev.index].foe)
+            if result=="dead" then sound.play("veil",{pitch=state.quest.stage==6 and 0.6 or 1.7})
+            elseif result then sound.play("strike",{pitch=0.8}) end
+        end
         if ev.kind=="post" then
             s.boards[b.id].devices.post.upUntil = s.time+0.12
             sound.play("bell",{pitch=1.5})
@@ -180,9 +180,6 @@ local function step()
         if ev.kind=="landing" then sound.play("strike",{pitch=0.6}) end
         if quest.event(state,ev) then sound.play("veil") end
     end
-    local result = quest.fight(state)
-    if result=="hit" then sound.play("veil",{pitch=state.quest.stage==6 and 0.6 or 1.7})
-    elseif result=="block" then sound.play("strike",{pitch=0.45}) end
     if s.last_award then
         state.flash = {id=b.id,x=b.x,y=b.y,time=s.time,value=s.last_award.value}
         if s.phase=="transit" then sound.play("veil")
@@ -227,7 +224,7 @@ return {
         {"LB","Your left flipper"},
         {"RB","Your right flipper"},
         {"move","Aim your pass"},
-        {"A","Shield breaker, and the Forest's gate"},
+        {"A","The Forest's gate, for your partner"},
         {"B","Partner's centre post: one bounce, then 30 seconds to wind up"},
         {"X","Partner's side guard"},
     },
