@@ -3,35 +3,47 @@ local C = require("shared/constants")
 local rules = require("shared/state")
 local physics = require("physics")
 local art = require("art")
-local defs = {
-    a = physics.prepare(require("shared/board_a")),
-    b = physics.prepare(require("shared/board_b")),
+-- Three Forest tables and the Lab. They share their devices and counts, so
+-- one match state fits whichever Forest table is up.
+local forests = {
+    physics.prepare(require("shared/board_a")),
+    physics.prepare(require("table_moonfen")),
+    physics.prepare(require("table_hollow")),
 }
+forests[1].door = {x=490,w=116}
+local lab = physics.prepare(require("shared/board_b"))
+local function def(id)
+    return id=="b" and lab or forests[state.quest.area]
+end
+local VERSION = 2
 -- Time to enjoy the dawn before the party returns to the lobby.
 local VICTORY_TICKS = 12*120
-local actions = {"flip_left","flip_right","operator_gate","operator_paddle"}
+local flips = {"flip_left","flip_right"}
+local devices = {[3]="operator_gate",[4]="operator_paddle"}
 
 local function init()
-    state.match = rules.new(defs)
+    state.version = VERSION
+    state.match = rules.new({a=forests[1],b=lab})
     state.quest = quest.new()
     state.ball,state.flash = nil,nil
     state.previous = {{},{}}
+    state.held = {{},{}}
+    state.aim = {0,0}
     state.trail = {}
     state.flames = {}
     state.rituals = 0
     state.fire = false
     state.victory = 0
-    for id, def in pairs(defs) do physics.animate(state.match.boards[id],def) end
+    for _,id in ipairs({"a","b"}) do physics.animate(state.match.boards[id],def(id)) end
 end
 
 local function bot(seat)
     local s, b = state.match, state.ball
     local board = s.boards[s.active]
-    local centre = defs[s.active].size.w/2
+    local centre = def(s.active).size.w/2
     if (seat==1) == (s.active=="a") then
         local flip = b and b.vy>0 and b.y>878-math.abs(b.x-centre)*0.46-b.vy*0.022
-        local travel = seat==1 and state.quest.area<quest.destination(state.quest)
-        return {flip and b.x<centre, flip and b.x>=centre,travel}
+        return {flip and b.x<centre, flip and b.x>=centre}
     end
     if s.phase=="purgatory" then return {false,false,false,s.timer<1.1} end
     if not b then return {} end
@@ -42,47 +54,62 @@ local function bot(seat)
     if quest.enemy(state.quest,s.active,s.time) then
         gate = b.y>685 and b.vy>0 and s.time>=state.quest.ready
     end
-    return {swap,false,gate,b.y>735 and math.abs(b.x-centre)<38 and b.vy>0}
+    return {false,false,gate,b.y>735 and math.abs(b.x-centre)<38 and b.vy>0,swap}
 end
 
+-- One job per button. The bats are on your own table; A, B and X work your
+-- devices on the partner's. A keyboard flips with its left and right keys,
+-- which aim the pass as well.
 local function controls(p, seat, inputs, first)
-    if not p or p.bot then return bot(seat) end
+    if not p or p.bot then return bot(seat),0 end
     local pad = inputs[p.id]
-    if not pad then return {} end
-    local h = pad.held
-    local left,right = pad.move_x < -0.4 or h.left_shoulder or h.west,
-        pad.move_x > 0.4 or h.right_shoulder or h.north
-    local gate,post = pad.move_y > 0.4 or h.south, pad.move_y < -0.4 or h.east
+    if not pad then return {},0 end
+    local h,aim = pad.held,pad.move_x
+    if hud.key(p.id,"A")==nil then
+        return {h.left_shoulder or h.left_trigger, h.right_shoulder or h.right_trigger,
+            h.south, h.east, h.west},aim
+    end
+    local left,right = aim < -0.4 or h.left_shoulder, aim > 0.4 or h.right_shoulder
+    local gate,post,guard = pad.move_y > 0.4 or h.south, pad.move_y < -0.4 or h.east, h.west
     -- On a whole desktop keyboard the arrows are P1's d-pad. A split
     -- keyboard already routes the right half to the second move stick.
     if seat==2 and first and inputs[first.id] and (first.seat==nil or hud.key(first.id,"A")=="Space") then
         local arrows = inputs[first.id].held
         left,right,gate,post = left or arrows.left,right or arrows.right,gate or arrows.up,post or arrows.down
+        guard = guard or arrows.north
+        if arrows.left or arrows.right then aim = arrows.left and -1 or 1 end
     end
-    return {left,right,gate,post}
+    return {left,right,gate,post,guard},aim
 end
 
 local function inputStep(inputs)
     local s, seats = state.match, players.by_couch()
     for i=1,2 do
-        local held = controls(seats[i],i,inputs,seats[1])
-        for j, action in ipairs(actions) do
+        local mine,theirs = i==1 and "a" or "b", i==1 and "b" or "a"
+        local own,other = s.boards[mine],s.boards[theirs]
+        local held,aim = controls(seats[i],i,inputs,seats[1])
+        for j=1,5 do
             local down = held[j] == true
+            state.held[i][j] = down
             if down ~= (state.previous[i][j]==true) then
-                if down and quest.input(state,i,j) then sound.play("veil",{pitch=1.35}) end
-                rules.apply_intent(s,{player=i,action=action,pressed=down})
-                if down and j<=2 then sound.play("strike") end
                 state.previous[i][j] = down
+                if down and quest.input(state,i,j) then sound.play("veil",{pitch=1.35}) end
+                if flips[j] then
+                    if s.active==mine then rules.apply_intent(s,{player=i,action=flips[j],pressed=down}) end
+                    if down then sound.play("strike") end
+                elseif down and j==5 then
+                    other.guard = other.guard=="left" and "right" or "left"
+                    sound.play("strike",{pitch=1.5})
+                end
             end
         end
-        -- A button always does the same, wherever the ball is: your bats on
-        -- your own table, your devices on your partner's.
-        local own, other = s.boards[i==1 and "a" or "b"], s.boards[i==1 and "b" or "a"]
+        -- A button always does the same, wherever the ball is.
         own.flippers.left, own.flippers.right = held[1]==true, held[2]==true
-        for j=3,4 do
-            local id = other.device_for[actions[j]]
-            if id then other.devices[id].commanded = held[j]==true end
+        for j,action in pairs(devices) do
+            other.devices[other.device_for[action]].commanded = held[j]==true
         end
+        state.aim[i] = state.aim[i]+(math.max(-1,math.min(1,aim))-state.aim[i])*0.25
+        if s.transit and s.transit.from==mine then s.transit.aim = -state.aim[i]*C.TRANSIT_AIM_LIMIT end
     end
 end
 
@@ -98,25 +125,33 @@ local function step()
     for _, cmd in ipairs(commands) do
         local speed = cmd.speed or C.SERVE_SPEED*random.range(0.96,1.04)
         local angle = cmd.aim or random.range(-C.SERVE_ANGLE_VAR,C.SERVE_ANGLE_VAR)
-        state.ball = physics.spawn(defs[cmd.board],cmd,angle,speed)
+        state.ball = physics.spawn(def(cmd.board),cmd,angle,speed)
         sound.play("strike",{pitch=0.7})
     end
     local ball = state.ball
-    for id, def in pairs(defs) do
+    for _,id in ipairs({"a","b"}) do
         s.boards[id].landing = s.active==id and (s.phase=="transit"
             or s.phase=="play" and ball~=nil and ball.arrived and not ball.played)
-        physics.animate(s.boards[id],def)
+        physics.animate(s.boards[id],def(id))
     end
     if s.phase=="drain" then state.fire=false end
     if s.rescue then sound.play("veil",{pitch=1.5}) end
+    if state.quest.travel then
+        if quest.journey(state,C.FIXED_DT) then sound.play("bell",{pitch=1.4}) end
+        return
+    end
     local b = state.ball
     if not b or quest.captive(state) then return end
-    if state.quest.pending then quest.travel(state,state.quest.pending) end
     state.quest.launch=nil
-    local events = physics.step(b,defs[b.id],s.boards[b.id],state.quest.area,state.quest.ward>s.time)
+    local events = physics.step(b,def(b.id),s.boards[b.id],state.quest.ward>s.time,b.id=="a" and quest.doorOpen(state.quest))
     quest.route(state,events)
     rules.consume(s,events)
     for _, ev in ipairs(events) do
+        if ev.kind=="door" then
+            quest.depart(state)
+            sound.play("veil",{pitch=0.8})
+            return
+        end
         if ev.kind=="landing" then sound.play("strike",{pitch=0.6}) end
         if quest.event(state,ev) then sound.play("veil") end
     end
@@ -135,6 +170,8 @@ local function step()
 end
 
 local function tick(_,inputs)
+    -- A hot reload can leave a run from before the tables were split.
+    if state.version~=VERSION then init() end
     if state.quest.stage==6 then
         state.victory = state.victory+1
         if state.victory==VICTORY_TICKS then game.finish() end
@@ -156,12 +193,13 @@ local function tick(_,inputs)
 end
 
 return {
-    init=init, tick=tick, draw=function() art.draw(state,defs) end,
+    init=init, tick=tick, draw=function() if state.version==VERSION then art.draw(state,forests,lab) end end,
     controls={
-        {"move","Left/right flip or swap guard, up/down devices"},
-        {"X","Left flipper / guard / steer"},
-        {"Y","Right flipper / guard / steer"},
-        {"A","Ward / device / deeper woods"},
-        {"B","Post / rescue / return trail"},
+        {"LB","Your left flipper"},
+        {"RB","Your right flipper"},
+        {"move","Aim your pass"},
+        {"A","Partner's gate, magnet and shield breaker"},
+        {"B","Partner's centre post"},
+        {"X","Partner's side guard"},
     },
 }

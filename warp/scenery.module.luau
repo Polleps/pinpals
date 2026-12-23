@@ -197,7 +197,12 @@ end
 
 local function floorTiles()
     box(-84,343,880,690,"#281b34")
-    for i=-7,7 do line(224+i*52,344,224+i*148,1010,3,"#130f23") end
+    -- The boards fan out, and stop where the room does.
+    for i=-7,7 do
+        local x = 224+i*52
+        local k = i<0 and math.min(1,(x+75)/(-i*96)) or 1
+        if k>0 then line(x,344,x+i*96*k,344+666*k,3,"#130f23") end
+    end
     for j=0,10 do
         local y=344+16*j+5*j*j
         line(-75,y,750,y,4,"#130f23")

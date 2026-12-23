@@ -21,6 +21,11 @@ function M.text(s,x,y,size,c,w)
     w = w or 300
     hud.text(s,ox+(x-w/2)*k,oy+y*k,{width=w*k,size=size*k,color=c,align="center"})
 end
+-- Player `id`'s own button, centred on the point. It lights up while held.
+function M.button(id,name,x,y,size,held)
+    local r = (held and 1.25 or 1)*size
+    hud.button(id,name,ox+(x-r/2)*k,oy+(y-r/2)*k,r*k,held and 1 or 0.62)
+end
 function M.poly(points,c,x,y,sx,sy)
     local p = {}
     local a,b = ox+(x or 0)*k,oy+(y or 0)*k

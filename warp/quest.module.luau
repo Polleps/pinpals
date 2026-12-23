@@ -1,7 +1,7 @@
-local clearings=require("clearings")
 -- The run persists through drains. Only a lit ball, a ward and a shot are temporary.
 local Q = {}
 Q.places = {"Emberwood","Moonfen","Thorn Hollow"}
+Q.TRAVEL = 1.5
 Q.chapters = {"Light the circle","The fen wraith","The thorn widow","Seal the breach","The hollow king","Dawn returns"}
 local health = {0,2,3,3,3}
 function Q.health(q) return health[q.stage] end
@@ -10,7 +10,7 @@ local function chapter(q,n)
 end
 
 function Q.new()
-    local q = {area=1,unlocked=1,immune=0,arrived=-10}
+    local q = {area=1,immune=0}
     chapter(q,1)
     return q
 end
@@ -19,17 +19,28 @@ function Q.destination(q)
     return math.min(3,q.stage)
 end
 
-function Q.travel(state,area)
+-- A finished ritual opens the door in the roof of the table. The ball has to
+-- go through it. The next table then scrolls in from above.
+function Q.doorOpen(q)
+    return q.area<Q.destination(q) and not q.travel
+end
+
+function Q.depart(state)
+    local q,b = state.quest,state.ball
+    q.travel = {t=0,from=q.area,to=q.area+1,x=b.x}
+    q.ready,q.ward = 0,0
+    state.trail = {}
+end
+
+-- Advance the scroll. Returns true on the step the ball lands.
+function Q.journey(state,dt)
     local q = state.quest
-    if area==q.area or area<1 or area>q.unlocked then return end
-    if not clearings.clear(area,state.ball) then
-        q.pending=area
-        return
-    end
-    q.pending=nil
-    q.area,q.arrived = area,state.match.time
-    q.ward,q.ready = 0,0
-    if state.ball then state.ball.struck=false end
+    local tr = q.travel
+    tr.t = tr.t+dt
+    if tr.t<Q.TRAVEL then return false end
+    q.area,q.travel = tr.to,nil
+    state.ball = {id="a",x=320,y=846,vx=(tr.x<320 and 1 or -1)*70,vy=-1000,
+        inside={},slow=0,z=0,arrived=true}
     return true
 end
 
@@ -58,9 +69,6 @@ function Q.input(state,seat,action)
         state.ball.vy=-980
         return true
     end
-    if seat==1 and s.active=="a" and (action==3 or action==4) then
-        return Q.travel(state,q.area+(action==3 and 1 or -1))
-    end
     if action==3 and (seat==2)==(s.active=="a") and s.time>=q.ready
         and Q.enemy(q,s.active,s.time) and Q.vulnerable(q,s.active) then
         q.ward,q.ready = s.time+2.2,s.time+3.2
@@ -72,7 +80,6 @@ local function complete(state)
     local q = state.quest
     state.rituals = q.stage
     state.match.boards[state.match.active].mission.charge = 8
-    q.unlocked = math.min(3,q.stage+1)
     chapter(q,q.stage+1)
 end
 
@@ -95,19 +102,15 @@ function Q.route(state,events)
     end
 end
 
--- The ball starts again on the other table, in the clearing that matters.
+-- The ball starts again on the other table.
 function Q.handover(state)
-    local q = state.quest
-    q.ready,q.ward,q.pending = 0,0,nil
-    if state.match.active=="a" then Q.travel(state,Q.destination(q)) end
+    state.quest.ready,state.quest.ward = 0,0
 end
 
 function Q.event(state,ev)
     local q = state.quest
     if ev.kind=="tube" then
         q.ready,q.ward = 0,0
-        q.pending=nil
-        if ev.board=="b" then Q.travel(state,Q.destination(q)) end
     elseif q.stage==1 then
         if ev.kind=="bumper" then state.fire=true end
         if ev.kind=="target" and ev.board=="b" and ev.index<=3 and state.fire then

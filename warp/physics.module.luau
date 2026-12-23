@@ -1,4 +1,3 @@
-local clearings=require("clearings")
 -- One moving disc. The ground layer uses capsule contacts, the elevated
 -- layer constrains the ball to arc length along the authored centreline.
 local C = require("shared/constants")
@@ -104,7 +103,9 @@ function M.animate(board, def)
         local dev = board.devices[d.id]
         local live = rules.device_live(dev) and circuit.powered(board,d) or (d.id=="post" and board.landing)
         local old = dev.p or 0
-        dev.p = approach(old, live and 1 or 0, dt/d.travel)
+        -- A gate without charge still rattles, so its button always answers.
+        local goal = live and 1 or d.kind=="gate" and dev.commanded and 0.2 or 0
+        dev.p = approach(old, goal, dt/d.travel)
         if d.kind == "paddle" then
             dev.y = d.down.y+(d.up.y-d.down.y)*dev.p
             dev.lift = (d.up.y-d.down.y)*(dev.p-old)/dt
@@ -114,11 +115,11 @@ function M.animate(board, def)
     end
 end
 
-local function furniture(b, def, board, area)
+local function furniture(b, def, board)
     for _, e in ipairs(def.edges) do
         contact(b,e[1],e[2],e[3],e[4],0,0.58,e[5],e[6])
     end
-    for i, p in ipairs(def.id=="a" and clearings.layouts[area or 1] or def.bumpers) do
+    for i, p in ipairs(def.bumpers) do
         contact(b,p.x,p.y,p.x,p.y,p.r,p.restitution,"bumper",i)
     end
     for i, t in ipairs(def.targets) do
@@ -143,6 +144,16 @@ local function furniture(b, def, board, area)
         contact(b,g.pivot.x,g.pivot.y,g.pivot.x+g.length*math.cos(gate.angle),
             g.pivot.y+g.length*math.sin(gate.angle),C.GATE_THICK/2,0.52)
     end
+end
+
+-- The light under an open door lifts the ball in. True once it is through.
+function M.door(b, door)
+    local dx = door.x-b.x
+    if b.y > 290 or math.abs(dx) > door.w*1.3 then return false end
+    if b.vy < 0 or b.y < 80 then
+        b.vx, b.vy = b.vx+dx*dt*30, b.vy-1000*dt
+    end
+    return b.y < 14+radius+4 and math.abs(dx) < door.w/2
 end
 
 local function sensors(b, specs, kind)
@@ -192,7 +203,7 @@ local function magnet(b, d, dev)
     return true
 end
 
-function M.step(b, def, board, area, warded)
+function M.step(b, def, board, warded, doorOpen)
     b.events = {}
     local r = def.ramps[1]
     if b.distance then ride(b,r) return b.events end
@@ -212,7 +223,11 @@ function M.step(b, def, board, area, warded)
     if b.lastSling and (b.y < 580 or b.y > 835) then
         b.lastSling, b.slingHits = nil, nil
     end
-    furniture(b,def,board,area)
+    if doorOpen and b.played and M.door(b,def.door) then
+        event(b,"door")
+        return b.events
+    end
+    furniture(b,def,board)
     landing(b,def,board)
     sensors(b,def.rollovers,"rollover")
     if def.switches then sensors(b,def.switches,"switch") end

@@ -1,4 +1,3 @@
-local clearings=require("clearings")
 local Q = require("quest")
 local monsters = require("monsters")
 local physics = require("physics")
@@ -12,8 +11,10 @@ local mint,rose = "#81f5bf","#ff8976"
 local origins = {a=212,b=1212}
 local top = 84
 local mid = 1032
+local accents = {mint,"#7fd8ff","#ffa06b"}
+local frames = {"#77a953","#3f8f9c","#a8434f"}
 
-local function rail(p,forest,shell)
+local function rail(p,forest,shell,area)
     if shell then
         if forest then
             for _,d in ipairs({1,-1}) do
@@ -29,7 +30,7 @@ local function rail(p,forest,shell)
     end
     I.path(p,17,ink,4)
     I.path(p,13,forest and "#683f39" or "#994555")
-    I.path(p,5,forest and "#77a953" or "#e59a65",-3)
+    I.path(p,5,forest and frames[area] or "#e59a65",-3)
     for i=1,#p,8 do
         if forest then
             poly({-9,0,0,-12,16,-14,10,-4,0,0},"#adca61",p[i],p[i+1])
@@ -112,9 +113,43 @@ local function bumper(p,t,area,pass)
     I.flame(x,y+10,15,t)
 end
 
-local function mechanisms(def,b,t,c,q)
+-- The door in the roof: barred until a ritual opens it, then light falls in.
+local function door(d,open,t)
+    local x,w = d.x,d.w
+    if open then
+        for i=1,4 do
+            poly({-w/2,12,w/2,12,w/2+22*i,60+62*i,-w/2-22*i,60+62*i},"#fff2b01c",x,0)
+        end
+        box(x-w/2,-14,w,30,"#fff4c4",6)
+        for j=0,2 do
+            local y = 104-34*((j+t*1.4)%3)
+            poly({-20,12,0,-8,20,12,0,2},"#ffd676",x,y+22)
+        end
+    else
+        box(x-w/2,-14,w,30,"#2c1d1c",6)
+        for i=0,5 do box(x-w/2+6+i*(w-12)/6,-10,(w-12)/6-4,24,"#8a5a3a",2) end
+        dot(x,2,11,ink)
+        dot(x,2,8,gold)
+        box(x-2,0,4,9,ink)
+    end
+    for _,s in ipairs({-1,1}) do
+        box(x+s*(w/2+7)-9,-24,18,52,ink,4)
+        box(x+s*(w/2+7)-6,-21,12,46,open and gold or "#7d6048",3)
+        I.star(x+s*(w/2+7),-28,open and 15 or 9,open and "#fff2b0" or gold)
+    end
+end
+
+-- Whose thumb is on it: the button next to the thing it moves.
+local function button(seat,j,name,x,y,state)
+    local id = Seats.human(seat)
+    if id then I.button(id,name,x,y,27,state.held[seat][j]) end
+end
+
+local function mechanisms(def,b,t,c,q,area,state)
+    local own,op = def.id=="a" and 1 or 2,def.id=="a" and 2 or 1
+    local theirs = Seats.color(op,def.id=="a" and rose or mint)
     if def.id=="a" then
-        for _,p in ipairs(clearings.layouts[q.area]) do bumper(p,t,q.area,Q.shortcut(q,"a")) end
+        for _,p in ipairs(def.bumpers) do bumper(p,t,area,Q.shortcut(q,"a")) end
     end
     for _, sl in ipairs(def.slingshots) do
         local p = sl.p
@@ -127,8 +162,9 @@ local function mechanisms(def,b,t,c,q)
         if b.guard==g.side and b.guard_cooldown<=0 then
             local x,y = g.up.x,g.up.y
             line(x-14,y-g.angle*14,x+14,y+g.angle*14,13,ink)
-            line(x-14,y-g.angle*14,x+14,y+g.angle*14,8,mint)
+            line(x-14,y-g.angle*14,x+14,y+g.angle*14,8,theirs)
         end
+        if b.guard==g.side then button(op,5,"X",g.up.x+(g.side=="left" and -32 or 32),g.up.y,state) end
     end
     for _,f in ipairs(def.flippers) do
         local a = b[f.side]
@@ -141,16 +177,23 @@ local function mechanisms(def,b,t,c,q)
         dot(x,y,10,gold)
         dot(x,y,6,ink)
         dot(x,y,3,cream)
+        local _,keys = Seats.human(own)
+        if not keys then
+            local l = f.side=="left"
+            button(own,l and 1 or 2,l and "LB" or "RB",x+(l and -6 or 6),y+36,state)
+        end
     end
     local post = b.devices.post
-    if post.p>0 then box(def.size.w/2-26,post.y-6,52,12,mint,5) end
+    if post.p>0 then box(def.size.w/2-26,post.y-6,52,12,theirs,5) end
+    button(op,4,"B",def.size.w/2,post.p>0 and post.y+24 or 940,state)
     local d = def.devices[2]
     if b.devices.gate then
         local a = b.devices.gate.angle
         local x,y = d.pivot.x,d.pivot.y
         I.path({x,y,x+d.length*math.cos(a),y+d.length*math.sin(a)},10,gold)
         dot(x,y,10,ink)
-        dot(x,y,6,c)
+        dot(x,y,6,theirs)
+        button(op,3,"A",x-28,y,state)
         local n = b.circuits.workshop.charge
         local sw = def.switches[1]
         box(sw.x-43,sw.y-12,86,24,ink,8)
@@ -165,6 +208,7 @@ local function mechanisms(def,b,t,c,q)
         I.ring(d.x,d.y,d.r,2,color)
         I.ring(d.x,d.y,32-10*dev.p,2,color,8)
         I.star(d.x,d.y,16,color)
+        button(op,3,"A",d.x+d.r+20,d.y,state)
     end
 end
 
@@ -214,26 +258,31 @@ local function ball(x,y,fire,t,z)
     dot(x-4,y-5,3,"#ffffff")
 end
 
-local function world(def,state)
+-- The needle on your own portal is your left stick.
+local function needle(p,aim,c)
+    local a = aim*0.9
+    local x,y = p.x+66*math.sin(a),p.y-66*math.cos(a)
+    line(p.x+30*math.sin(a),p.y-30*math.cos(a),x,y,6,ink)
+    line(p.x+30*math.sin(a),p.y-30*math.cos(a),x,y,3,c)
+    dot(x,y,7,ink)
+    dot(x,y,5,c)
+end
+
+local function world(def,state,area,shift)
     local s,id = state.match,def.id
     local b,t = s.boards[id],s.time
     local active,forest = s.active==id,id=="a"
     local q=state.quest
     local x,w = origins[id],def.size.w
-    local c = forest and mint or rose
-    I.origin(x,top)
-    for i,p in ipairs(def.walls) do rail(p,forest,i==1) end
+    local c = forest and accents[area] or rose
+    I.origin(x,top+(shift or 0))
+    for i,p in ipairs(def.walls) do rail(p,forest,i==1,area) end
     ramp(def.ramps[1],c,forest)
-    mechanisms(def,b,t,c,q)
+    mechanisms(def,b,t,c,q,area,state)
     inserts(def,b,state)
     portal(def.tube.mouth,t,c)
-    monsters.draw(q,id,t)
-    if forest and t-q.arrived<1.3 then
-        for i=1,22 do
-            local y=(t-q.arrived)*1020-130+i*12
-            line(0,y,w,y-64,14,"#d4fffa19")
-        end
-    end
+    needle(def.tube.mouth,state.aim[forest and 1 or 2],Seats.color(forest and 1 or 2,c))
+    if not (forest and q.travel) then monsters.draw(q,id,t) end
     if q.grab and not forest then
         local ballState=state.ball
         I.ring(ballState.x,ballState.y,24,7,rose,12)
@@ -244,21 +293,26 @@ local function world(def,state)
         I.ring(f.x,f.y,13+age*62,2,"#fff4bf88",12)
         text("+"..f.value,f.x,f.y-26-age*84,24,cream)
     end
-    if state.ball and state.ball.id==id then
+    if state.ball and state.ball.id==id and not q.travel then
         for i,p in ipairs(state.trail) do
             dot(p[1],p[2],i,state.fire and "#ff6d2bae" or "#9cffff77")
         end
         ball(state.ball.x,state.ball.y,state.fire,t,state.ball.z)
     end
-    local title = forest and string.upper(Q.places[q.area]) or "THE LAB"
+    local title = forest and string.upper(Q.places[area]) or "THE LAB"
     local seat = forest and 1 or 2
-    box(w/2-162,-76,324,76,"#090914ce",14)
-    text(title,w/2,-68,30,c)
+    -- The Forest's plate is narrow: the door needs its place in the roof.
+    local half = forest and 118 or 162
+    box(w/2-half,-76,half*2,76,"#090914ce",14)
+    text(title,w/2,-67,forest and 27 or 30,c)
     text(Seats.label(seat).."    "..(active and "FLIPPERS" or "OPERATOR"),w/2,-33,19,Seats.color(seat,cream))
-    for _,d in ipairs({-1,1}) do
-        I.star(w/2+d*141,-39,active and 16 or 7,c)
-        line(w/2+d*158,-39,w/2+d*(w/2-34),-39,2,c)
+    if not forest then
+        for _,d in ipairs({-1,1}) do
+            I.star(w/2+d*141,-39,active and 16 or 7,c)
+            line(w/2+d*158,-39,w/2+d*(w/2-34),-39,2,c)
+        end
     end
+    if def.door then door(def.door,Q.doorOpen(q) and area==q.area or q.travel and area==q.travel.from,t) end
 end
 
 local function divider(y)
@@ -309,8 +363,8 @@ local function shrine(state)
         if hunting then
             goal=q.stage==5 and a and "Shoot the claw" or "Flip into the monster"
         elseif q.stage==4 or q.open then goal="Pass to the Lab"
-        elseif not a then goal="Pass to "..Q.places[Q.destination(q)]
-        else goal=Seats.label(1).."   "..Seats.key(1,"A","W / A").." to go deeper" end
+        elseif not a then goal="Pass to the Forest"
+        else goal="Shoot through the gate" end
     end
     text(goal,mid,687,23,cream)
     divider(747)
@@ -329,21 +383,23 @@ local function shrine(state)
         text("Raise the post now",mid,845,23,cream)
         box(mid-116,901,232*s.timer/C.PURGATORY_TIME,7,rose)
     else
-        text(op.."   OPERATOR",mid,778,23,gold)
-        local gate = b.devices.gate
-        local status = gate and ("Gate   "..b.circuits.workshop.charge.."/2") or
-            (b.devices.magnet.cooldown>0 and "Magnet cooling" or "Magnet ready")
-        if hunting then
-            local clock=q.ward>s.time and q.ward or q.ready
-            status=q.ward>s.time and "WARD OPEN" or q.ready>s.time and "Recharging" or
-                Seats.key(opSeat,"A",a and "UP / A" or "W / A").."   Break shield"
-            if clock>s.time then box(mid-110,853,220*(clock-s.time)/2.2,4,mint) end
+        -- The trail so far: three tables and the doors between them.
+        for i=1,3 do
+            local x = mid+(i-2)*88
+            local here = i==q.area
+            if i<3 then
+                local open = q.area>i or q.area==i and (Q.doorOpen(q) or q.travel)
+                line(x+30,846,x+58,846,4,open and gold or "#4d3a44")
+                if q.area==i and not open then box(x+38,834,12,24,"#8a5a3a",2) end
+            end
+            dot(x,846,29,here and gold or "#4d3a44")
+            dot(x,846,25,ink)
+            local lit = i<=q.area and accents[i] or "#4d3a44"
+            if i==1 then I.star(x,846,17,lit)
+            elseif i==2 then dot(x,846,14,lit) dot(x+7,841,12,ink)
+            else for _,d in ipairs({-1,1}) do poly({0,16,16,-14,6,-8,0,-20},lit,x,846,d,1) end end
         end
-        text(status,mid,818,22,mint)
-        text("Guard   "..(b.guard_cooldown>0 and math.ceil(b.guard_cooldown).."s" or b.guard),mid,861,22,cream)
-        local hint = (b.devices.post.commanded or b.landing) and "Post raised" or "Post down"
-        if a and q.unlocked>1 then hint=Seats.label(1).."   "..Seats.key(1,"A","W").." / "..Seats.key(1,"B","S").."   Travel   "..q.area.."/"..q.unlocked end
-        text(hint,mid,897,22,cream)
+        text(Q.places[q.area],mid,888,22,cream)
     end
     divider(957)
     local message = s.transit and "STEER THE PASS" or s.phase=="drain" and Seats.label(a and 1 or 2).."   YOUR TURN" or
@@ -352,15 +408,32 @@ local function shrine(state)
     text(message,mid,987,18,gold,284)
 end
 
-local function draw(state,defs)
+local function draw(state,forests,lab)
+    local q = state.quest
+    local tr = q.travel
+    local defs = {a=forests[q.area],b=lab}
     I.fit()
-    I.origin(origins.a,top)
-    S.forest(state.match.time,state.quest.area)
+    if tr then
+        -- The camera climbs through the door. One ease for both tables.
+        local f = math.max(0,math.min(1,(tr.t-0.15)/(Q.TRAVEL-0.3)))
+        local down = 1096*f*f*(3-2*f)
+        for _,v in ipairs({{tr.from,down},{tr.to,down-1096}}) do
+            I.origin(origins.a,top+v[2])
+            S.forest(state.match.time,v[1])
+        end
+        for _,v in ipairs({{tr.from,down},{tr.to,down-1096}}) do world(forests[v[1]],state,v[1],v[2]) end
+        I.origin(origins.a,top)
+        local g = tr.t/Q.TRAVEL
+        ball(tr.x+(320-tr.x)*g,18+(846-18)*g*g*(3-2*g),state.fire,state.match.time)
+    else
+        I.origin(origins.a,top)
+        S.forest(state.match.time,q.area)
+        world(defs.a,state,q.area)
+    end
     I.origin(origins.b,top)
     S.lab(state.match.time)
     I.origin(0,0)
     shrine(state)
-    world(defs.a,state)
     world(defs.b,state)
     if state.quest.stage==6 then
         I.origin(0,0)

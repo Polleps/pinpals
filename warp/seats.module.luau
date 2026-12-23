@@ -30,4 +30,11 @@ function M.key(seat,button,standalone)
     return hud.key(p.id,button) or button
 end
 
+-- The human in this seat, for drawing their buttons, and whether they use keys.
+function M.human(seat)
+    local p = players.by_couch()[seat]
+    if not p or p.bot then return nil end
+    return p.id, hud.key(p.id,"A")~=nil
+end
+
 return M

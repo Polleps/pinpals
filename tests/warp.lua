@@ -10,6 +10,7 @@ local env = setmetatable({
   random = { range = function(a,b) return a+(b-a)*math.random() end },
 }, {__index=_G})
 local game = setfenv(assert(loadfile("warp/main.luau")),env)()
+local areas = {require("shared/board_a"),require("table_moonfen"),require("table_hollow")}
 local function start(seed)
   math.randomseed(seed)
   env.state = {}
@@ -22,7 +23,7 @@ do
   _G.players = env.players
   _G.utf8 = _G.utf8 or require("utf8")
   _G.hud = {size=function() return 1920,1080 end, key=env.hud.key,
-    box=none, circle=none, text=none, polygon=none}
+    box=none, circle=none, text=none, polygon=none, button=function() return 20 end}
   start(1)
   game.draw()
 end
@@ -125,7 +126,7 @@ local function check_quest()
   local state = env.state
   local q = state.quest
   local function pass(id)
-    local p = require("shared/board_"..id).tube.mouth
+    local p = (id=="a" and areas[q.area] or require("shared/board_b")).tube.mouth
     launch(id,p.x,p.y+18,0,-900)
     run(1)
     assert(s.phase=="transit")
@@ -151,30 +152,34 @@ local function check_quest()
   end
 
   run(140)
+  -- A finished ritual opens the door. Only a ball a bat has hit goes through.
+  local function climb(area)
+    local d = areas[q.area].door
+    assert(q.area==area-1 and quest.doorOpen(q))
+    launch("a",d.x,60,0,-600)
+    run(20)
+    assert(not q.travel, "a serve can't take the door")
+    launch("a",d.x+20,60,0,-600)
+    state.ball.played = true
+    run(20)
+    assert(q.travel and q.area==area-1)
+    run(180)
+    assert(not q.travel and q.area==area and state.ball and s.phase=="play")
+  end
+  assert(not quest.doorOpen(q) or q.area<q.stage)
   pass("b")
-  assert(q.area==2 and q.unlocked==2)
-  assert(not quest.travel(state,3))
-  launch("a",340,115,0,500)
-  keys[1].move_y=-1
-  run(1)
-  assert(q.pending==1 and q.area==2,"no travel inside a new bumper")
-  keys[1].move_y=0
-  run(15)
-  assert(q.area==1)
-  keys[1].move_y=1
-  run(1)
-  keys[1].move_y=0
-  run(1)
-  assert(q.area==2)
+  assert(q.area==1, "a pass goes back to the table you left")
+  climb(2)
+  assert(not quest.doorOpen(q))
   attack(false)
   assert(q.hp==2 and state.ball.vy>0)
   attack(true)
   attack(true)
-  assert(q.stage==3 and q.unlocked==3)
-  assert(quest.travel(state,3))
+  assert(q.stage==3 and q.area==2)
+  climb(3)
   for _=1,3 do attack(true) end
   assert(q.stage==4)
-  launch("a",348,129,0,-600)
+  launch("a",150,220,0,-600)
   state.ball.struck=true
   run(1)
   assert(s.phase=="transit" and q.launch)
@@ -203,24 +208,25 @@ local function check_quest()
   assert(finished==0, "the victory screen stays up for a while")
   run(120*13)
   assert(finished==1, "one finish tells the party the run is over")
-  keys[1].held.west,keys[1].held.north=true,true
+  keys[1].held.left_shoulder,keys[1].held.right_shoulder=true,true
   run(1)
-  keys[1].held.west,keys[1].held.north=false,false
+  keys[1].held.left_shoulder,keys[1].held.right_shoulder=false,false
   assert(env.state.quest.stage==1 and env.state.match.stats.score==0 and not state.ball)
 end
 check_quest()
 
 -- Passes land safely: until a bat hits it, no arrival is lost in the middle.
-local function check_landings(id)
+local function check_landings(id,area)
   local cx, lost, sides, saved = id=="a" and 320 or 224, 0, 0, 0
   for n=1,300 do
     local match = start(n)
+    env.state.quest.area = area or 1
     match.phase, match.active = "transit", id
     match.transit = {from=id=="a" and "b" or "a", to=id, t=0.6, duration=0.8,
       speed=768+math.random()*1408, aim=(math.random()-0.5)*0.69}
     local seat = keys[id=="a" and 1 or 2]
     -- Bats at rest, held up, and one of each.
-    seat.held.west, seat.held.north = n%3==1, n%3==1 or n%3==2
+    seat.held.left_shoulder, seat.held.right_shoulder = n%3==1, n%3==1 or n%3==2
     local x
     for _=1,120*12 do
       game.tick(1/120,keys)
@@ -229,23 +235,22 @@ local function check_landings(id)
       if match.phase~="play" and match.phase~="transit" then break end
       if b and b.played then break end
     end
-    seat.held.west, seat.held.north = false, false
+    seat.held.left_shoulder, seat.held.right_shoulder = false, false
     if match.phase=="purgatory" then
       if math.abs(x-cx)<110 then lost = lost+1 else sides = sides+1 end
     else saved = saved+1 end
   end
-  print("arrivals on "..id..": middle "..lost.." side "..sides.." still in play "..saved)
+  print("arrivals on "..id..(area or "")..": middle "..lost.." side "..sides.." still in play "..saved)
   return lost
 end
-local lostA, lostB = check_landings("a"), check_landings("b")
-assert(lostA==0 and lostB==0, "a pass fell straight through the middle")
+assert(check_landings("a",1)+check_landings("a",2)+check_landings("a",3)+check_landings("b")==0, "a pass fell straight through the middle")
 
 -- A lost ball is the other player's turn. A rescued one stays.
 for id,other in pairs({a="b",b="a"}) do
   for _,x in ipairs({id=="a" and 320 or 224, id=="a" and 120 or 24}) do
     local match = start(1)
     match.phase, match.active = "play", id
-    env.state.quest.stage, env.state.quest.unlocked = 3, 3
+    env.state.quest.stage, env.state.quest.area = 3, 2
     launch(id,x,936,0,300)
     run(3)
     assert(match.phase=="purgatory" and match.active==id)
@@ -253,7 +258,7 @@ for id,other in pairs({a="b",b="a"}) do
     assert(match.phase=="drain" and match.active==other)
     run(120*2)
     assert(match.phase=="play" and match.active==other and env.state.ball.id==other)
-    assert(other=="b" or env.state.quest.area==3, "back to the clearing that matters")
+    assert(other=="b" or env.state.quest.area==2, "back to the table you left")
   end
   local match = start(1)
   match.phase, match.active = "play", id
@@ -263,6 +268,42 @@ for id,other in pairs({a="b",b="a"}) do
   run(1)
   keys[id=="a" and 2 or 1].held.east = false
   assert(match.phase=="serve" and match.active==id, "a rescue keeps the turn")
+end
+
+-- A hot reload over a run from before the tables were split starts afresh.
+do
+  start(1)
+  local old = env.state
+  old.version,old.held,old.aim = nil,nil,nil
+  old.quest.unlocked,old.quest.area,old.quest.pending = 3,3,2
+  game.draw()
+  game.tick(1/120,keys)
+  game.draw()
+  assert(env.state.version and env.state.quest.area==1 and env.state.aim)
+end
+
+-- On a pad every button has one job and the stick only aims.
+do
+  local key = env.hud.key
+  env.hud.key = function() return nil end
+  local match = start(1)
+  keys[1].move_x = 1
+  run(60)
+  assert(not match.boards.a.flippers.right and env.state.aim[1]>0.99)
+  match.phase, match.active = "transit", "b"
+  match.transit = {from="a",to="b",t=0,duration=0.8,speed=900,aim=0}
+  run(2)
+  assert(match.transit.aim < -0.34 and match.transit.aim > -0.35)
+  keys[1].move_x = 0
+  run(40)
+  assert(math.abs(match.transit.aim)<0.01, "the stick is the aim, not a turn")
+  local guard = match.boards.b.guard
+  keys[1].held.west = true
+  run(3)
+  keys[1].held.west = false
+  assert(match.boards.b.guard~=guard and match.boards.a.guard=="left")
+  assert(not match.boards.a.flippers.left)
+  env.hud.key = key
 end
 
 -- The back of a slingshot is a wall. Only the face toward the table kicks.
@@ -290,11 +331,11 @@ for _,phase in ipairs({"serve","play","transit","drain","purgatory"}) do
     local match = start(1)
     match.phase, match.active, match.timer = phase, active, 1
     if phase=="transit" then match.transit={from="a",to=active,t=0,duration=0.8,speed=900,aim=0} end
-    for i=1,2 do keys[i].held.west, keys[i].held.south = true, true end
+    for i=1,2 do keys[i].held.left_shoulder, keys[i].held.south = true, true end
     game.tick(1/120,keys)
     assert(match.boards.a.flippers.left and match.boards.b.flippers.left, phase..active)
     assert(match.boards.a.devices.gate.commanded and match.boards.b.devices.magnet.commanded)
-    for i=1,2 do keys[i].held.west, keys[i].held.south = false, false end
+    for i=1,2 do keys[i].held.left_shoulder, keys[i].held.south = false, false end
     game.tick(1/120,keys)
     assert(not match.boards.a.flippers.left and not match.boards.b.flippers.left)
   end
