@@ -1,0 +1,9 @@
+{
+  "id": "pinpals",
+  "title": "Pinpals",
+  "tagline": "Pass a single enchanted pinball between a haunted forest and an occult lab.",
+  "developer": "Polle Pas",
+  "players": { "min": 1, "max": 2, "best": 2, "keyboard": true, "shared_keyboard": 2 },
+  "tags": ["co-op", "arcade", "warp", "luau"],
+  "integration": { "level": "integrated", "protocol": 1 }
+}

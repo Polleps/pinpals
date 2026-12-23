@@ -1,0 +1,10 @@
+title = "Pinpals"
+id = "pinpals"
+players = 2
+min_players = 2
+gamepad_seats = true
+split = false
+tick_rate = 120
+seed = 19
+sky = "gradient"
+max_people = 2
