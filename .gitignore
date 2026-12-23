@@ -26,3 +26,4 @@ luacov.report.out
 
 # Local agent settings (the shared .claude/ config stays tracked)
 .claude/settings.local.json
+/warp/shared/

@@ -6,7 +6,7 @@ LUA   ?= luajit
 
 .PHONY: check geometry test-core test-sim layers lint types run shot coords clean tools
 
-check: layers lint types geometry test-core test-sim
+check: layers lint types geometry test-core test-sim test-warp
 	@echo "" && echo "all gates passed"
 
 # Board geometry: bowls, walls inside a flipper's arc, throats narrower than
@@ -52,7 +52,10 @@ types:
 tools:
 	brew install luajit love luacheck lua-language-server luarocks
 
-run:
+run: warp
+
+.PHONY: love
+love:
 	@$(LOVE) .
 
 # §7 visual check: run N fixed steps, screenshot, quit. TICKS=1200 make shot
@@ -67,3 +70,31 @@ coords:
 
 clean:
 	@rm -rf build
+
+# Warp loads .module.luau libraries relative to the game directory.
+WARP_MODULES := $(addprefix core/,constants.lua intents.lua score.lua mission.lua circuit.lua state.lua curve.lua ramp.lua)
+WARP_ROOT ?= $(HOME)/Documents/Argu/warp-game-engine
+WARP ?= CARGO_TARGET_DIR="$(CURDIR)/build/target" CARGO_PROFILE_DEV_DEBUG=0 cargo run --quiet --locked --manifest-path "$(WARP_ROOT)/Cargo.toml" -p warp --
+.PHONY: warp-prepare warp warp-check warp-shot test-warp
+warp-prepare:
+	@mkdir -p warp/shared
+	@set -e; for src in $(WARP_MODULES) data/tables/board_?.lua; do \
+		sed 's/require("core\./require("shared\//g' "$$src" > "warp/shared/$$(basename "$$src" .lua).module.luau"; \
+	done
+
+warp: warp-prepare
+	$(WARP) run warp $(ARGS)
+
+warp-check: warp-prepare
+	$(WARP) check warp --ticks 600
+
+warp-shot: warp-prepare
+	$(WARP) script warp warp/scripts/rally.json --out build/rally
+
+test-warp: warp-prepare
+	@$(LUA) tests/warp.lua
+
+.PHONY: warp-package
+warp-package: warp-prepare
+	@mkdir -p build
+	@python3 scripts/package_warp.py

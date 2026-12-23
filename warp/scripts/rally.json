@@ -1,0 +1,28 @@
+{
+  "size": [1920,1080],
+  "steps": [
+    {"ticks": 80},
+    {"expect": "/state/match/phase", "equals": "play"},
+    {"ticks": 3, "mv": [-1,0]},
+    {"expect": "/state/match/boards/a/flippers/left", "equals": true},
+    {"ticks": 162},
+    {"capture": "pinpals.png", "state": "rally.json"},
+    {"ticks": 2, "hold": ["DOWN"]},
+    {"expect": "/state/match/boards/a/devices/post/commanded", "equals": true},
+    {"cmd": "lua state.ball.x, state.ball.y, state.ball.vx, state.ball.vy = 350, 423, 0, -900"},
+    {"ticks": 1},
+    {"expect": "/state/match/phase", "equals": "transit"},
+    {"ticks": 45, "mv": [1,0]},
+    {"expect": "/state/match/transit/aim", "max": -0.1},
+    {"capture": "pass.png"},
+    {"ticks": 62},
+    {"expect": "/state/ball/id", "equals": "b"},
+    {"ticks": 8, "hold": ["LEFT"]},
+    {"expect": "/state/match/boards/b/flippers/left", "equals": true},
+    {"ticks": 5, "player": 1, "hold": ["RB"]},
+    {"expect": "/state/match/boards/b/flippers/right", "equals": true},
+    {"capture": "lab.png"},
+    {"audio": "rally.wav"},
+    {"expect": "/errors", "equals": []}
+  ]
+}

@@ -5,7 +5,7 @@
 The §14 prototype: the smallest thing that can answer *"does the rally feel good?"*
 
 ```
-make run                  play
+make love                 play the LÖVE prototype
 make check                every gate (§7), ~0.7s
 make shot TICKS=420       render N fixed steps to a PNG and quit
 ```

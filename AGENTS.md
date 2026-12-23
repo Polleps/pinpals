@@ -19,6 +19,12 @@ Since this is a game, performance might take precedence over code quality in cri
 
 ## Tooling
 
+`make run` plays Warp. See README.md for controls and checks. Edit Luau in
+`warp/` and run `make warp-prepare` after changing Lua rules or table data.
+`warp/shared/` is generated. `make warp-shot` captures the Warp rendering.
+
+### LÖVE reference prototype
+
 `love .` watches `data/tables/*.lua` and reloads the boards on save -- a board that
 will not compile or will not validate leaves the running game alone and puts the
 error on screen, so a typo mid-edit cannot end a playtest. `--no-hot` turns the
@@ -33,8 +39,8 @@ Mac every F-key is a chord with fn. `make coords BOARD=b` captures that overlay
 to a PNG.
 
 `make check` is the only gate that matters: layers, lint, types, static board geometry,
-core tests, headless physics, and a 60s integration soak. ~6s. Run it before claiming
-anything is done. `make run` plays; `make shot TICKS=N` renders a frame to a PNG —
+core tests, headless physics, and a 60s integration soak. Run it before claiming
+anything is done. `make love` plays; `make shot TICKS=N` renders a frame to a PNG —
 **look at it**, several bugs this project has shipped were invisible to the gates and
 obvious in the picture.
 
